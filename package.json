@@ -1,0 +1,36 @@
+{
+  "name": "chaibuilder-app",
+  "version": "0.1.0",
+  "description": "Scaffold a ChaiBuilder app",
+  "type": "module",
+  "bin": {
+    "chaibuilder-app": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "assets"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "dev": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@clack/prompts": "^0.10.0",
+    "citty": "^0.1.6",
+    "execa": "^9.5.2",
+    "giget": "^1.2.5",
+    "picocolors": "^1.1.1",
+    "postgres": "^3.4.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "tsup": "^8.4.0",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}
