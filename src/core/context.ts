@@ -9,9 +9,6 @@ export type WizardState = {
   databaseUrl: string
   /** libSQL/Turso auth token for a remote SQLite database (optional). */
   databaseAuthToken?: string
-  adminUserId?: string
-  adminEmail?: string
-  appId?: string
   cwd?: string
   /** Injected npm_config_user_agent for detect step (tests). */
   userAgent?: string

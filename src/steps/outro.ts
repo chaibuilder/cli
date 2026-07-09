@@ -6,7 +6,6 @@ export const outro: Step = async (ctx, ports) => {
     finalSuccess({
       appDir: ctx.appDir,
       pm: ctx.packageManager,
-      email: ctx.adminEmail,
     }),
   )
   return {}

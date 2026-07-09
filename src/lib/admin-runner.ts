@@ -3,7 +3,7 @@ import type { PackageManager } from '../core/context.js'
 import { extractJsonProtocol, type JsonProtocolResult } from './json-protocol.js'
 import { execArgs } from './package-manager.js'
 
-export type AdminOp = 'check' | 'create' | 'set'
+export type AdminOp = 'set'
 
 const RUNNER_FILENAME = '.chaibuilder-admin-runner.ts'
 
@@ -43,45 +43,12 @@ function arg(name) {
 async function main() {
   await loadEnv()
   const op = arg('op')
-  const payload = await getPayloadLocal()
-
-  if (op === 'check') {
-    const r = await payload.find({ collection: 'users', limit: 1, overrideAccess: true })
-    const u = r.docs[0]
-    print({
-      ok: true,
-      data: u
-        ? { exists: true, userId: String(u.id), email: typeof u.email === 'string' ? u.email : undefined }
-        : { exists: false },
-    })
-    return
-  }
-
   const email = arg('email')
   const password = arg('password')
   if (!email || !password) throw new Error('Missing --email or --password')
 
-  if (op === 'create') {
-    const existing = await payload.find({
-      collection: 'users',
-      where: { email: { equals: email } },
-      limit: 1,
-      overrideAccess: true,
-    })
-    if (existing.docs.length > 0) {
-      print({ ok: false, error: 'User already exists: ' + email, code: 'USER_EXISTS' })
-      process.exit(1)
-    }
-    const u = await payload.create({
-      collection: 'users',
-      data: { email, password, role: 'super_admin' },
-      overrideAccess: true,
-    })
-    print({ ok: true, data: { userId: String(u.id), email: u.email } })
-    return
-  }
-
   if (op === 'set') {
+    const payload = await getPayloadLocal()
     const existing = await payload.find({
       collection: 'users',
       where: { email: { equals: email } },

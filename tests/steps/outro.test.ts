@@ -14,7 +14,6 @@ describe('outro', () => {
         packageManager: 'pnpm',
         dbChoice: 'sqlite',
         databaseUrl: '',
-        adminEmail: 'a@b.com',
       } satisfies WizardState,
       ports,
     )
