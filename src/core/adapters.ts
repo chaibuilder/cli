@@ -42,11 +42,6 @@ export type ExecPort = {
   ): Promise<ExecResult>
 }
 
-export type NetPort = {
-  /** Live postgres connectivity check: SELECT 1. Throws on failure. */
-  checkPostgres(url: string, timeoutMs?: number): Promise<void>
-}
-
 export type TemplatePort = {
   download(source: string, dest: string): Promise<void>
 }
@@ -65,7 +60,6 @@ export type Ports = {
   prompts: PromptsPort
   fs: FsPort
   exec: ExecPort
-  net: NetPort
   template: TemplatePort
   log: LoggerPort
   randomBytes: (size: number) => Buffer

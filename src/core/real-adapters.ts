@@ -5,12 +5,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 import { downloadTemplate } from 'giget'
-import postgres from 'postgres'
 import type {
   ExecPort,
   FsPort,
   LoggerPort,
-  NetPort,
   Ports,
   PromptsPort,
   TemplatePort,
@@ -119,22 +117,6 @@ function createExec(): ExecPort {
   }
 }
 
-function createNet(): NetPort {
-  return {
-    async checkPostgres(url, timeoutMs = 5000) {
-      const sql = postgres(url, {
-        max: 1,
-        connect_timeout: Math.ceil(timeoutMs / 1000),
-      })
-      try {
-        await sql`select 1`
-      } finally {
-        await sql.end({ timeout: 1 })
-      }
-    },
-  }
-}
-
 function createTemplate(): TemplatePort {
   return {
     async download(source, dest) {
@@ -179,7 +161,6 @@ export function createRealPorts(): Ports {
     prompts: createPrompts(),
     fs: createFs(),
     exec: createExec(),
-    net: createNet(),
     template: createTemplate(),
     log: createLog(),
     randomBytes: (size) => nodeRandomBytes(size),

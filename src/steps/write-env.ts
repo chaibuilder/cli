@@ -12,6 +12,7 @@ export const writeEnv: Step = async (ctx, ports) => {
   const secret = generatePayloadSecret(ports.randomBytes)
   const content = upsertEnv(base, {
     DATABASE_URL: ctx.databaseUrl,
+    ...(ctx.databaseAuthToken ? { DATABASE_AUTH_TOKEN: ctx.databaseAuthToken } : {}),
     PAYLOAD_SECRET: secret,
     NEXT_PUBLIC_SERVER_URL: 'http://localhost:3000',
     NEXT_PUBLIC_SUBDOMAIN: 'localhost',

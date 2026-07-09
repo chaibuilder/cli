@@ -1,4 +1,4 @@
-export type DbChoice = 'sqlite' | 'postgres'
+export type DbChoice = 'sqlite'
 export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun'
 
 export type WizardState = {
@@ -7,6 +7,8 @@ export type WizardState = {
   packageManager: PackageManager
   dbChoice: DbChoice
   databaseUrl: string
+  /** libSQL/Turso auth token for a remote SQLite database (optional). */
+  databaseAuthToken?: string
   adminUserId?: string
   adminEmail?: string
   appId?: string

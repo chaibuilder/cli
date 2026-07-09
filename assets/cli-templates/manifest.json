@@ -5,12 +5,6 @@
         { "from": "db/sqlite/payload-db.ts", "to": "src/db/payload-db.ts" },
         { "from": "db/sqlite/chaibuilder-db.ts", "to": "src/db/chaibuilder-db.ts" }
       ]
-    },
-    "postgres": {
-      "files": [
-        { "from": "db/postgres/payload-db.ts", "to": "src/db/payload-db.ts" },
-        { "from": "db/postgres/chaibuilder-db.ts", "to": "src/db/chaibuilder-db.ts" }
-      ]
     }
   },
   "cleanup": ["cli-templates"]

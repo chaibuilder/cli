@@ -5,7 +5,6 @@ import { parseEnv } from '../../src/lib/env-file.js'
 import {
   createFakeFs,
   createFakeLogger,
-  createFakeNet,
   createFakePorts,
   createFakeTemplate,
   createRecordingExec,
@@ -18,9 +17,6 @@ const manifest = JSON.stringify({
     sqlite: {
       files: [{ from: 'db/sqlite/payload-db.ts', to: 'src/db/payload-db.ts' }],
     },
-    postgres: {
-      files: [{ from: 'db/postgres/payload-db.ts', to: 'src/db/payload-db.ts' }],
-    },
   },
   cleanup: ['cli-templates'],
 })
@@ -28,12 +24,9 @@ const manifest = JSON.stringify({
 const ASSETS = '/assets'
 
 // Bundled CLI assets (shipped with the package, copied into the app by writeCliAssets).
-async function seedAssets(fs: ReturnType<typeof createFakeFs>, variant: 'sqlite' | 'postgres') {
+async function seedAssets(fs: ReturnType<typeof createFakeFs>) {
   await fs.writeFile(`${ASSETS}/cli-templates/manifest.json`, manifest)
-  await fs.writeFile(
-    `${ASSETS}/cli-templates/db/${variant}/payload-db.ts`,
-    `export const db = "${variant}"`,
-  )
+  await fs.writeFile(`${ASSETS}/cli-templates/db/sqlite/payload-db.ts`, 'export const db = "sqlite"')
   await fs.writeFile(`${ASSETS}/scripts/cli/check-admin.ts`, '// check-admin')
 }
 
@@ -43,33 +36,36 @@ async function seedTemplateFiles(fs: ReturnType<typeof createFakeFs>, appDir: st
   await fs.writeFile(`${appDir}/pnpm-lock.yaml`, '')
 }
 
+function seededExec(appName: string) {
+  return createRecordingExec({
+    'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
+    'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
+    'pnpm exec tsx scripts/cli/check-admin.ts': {
+      stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":true,"userId":"u1","email":"a@b.com"}}',
+      stderr: '',
+      exitCode: 0,
+    },
+    [`pnpm run seed --user-id u1 --app-name ${appName}`]: {
+      stdout: 'CHAI_JSON:{"ok":true,"data":{"appId":"app1","appKey":"key1"}}',
+      stderr: '',
+      exitCode: 0,
+    },
+  })
+}
+
 describe('runCreateApp', () => {
-  it('happy path sqlite', async () => {
+  it('happy path local sqlite', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs, 'sqlite')
+    await seedAssets(fs)
     template.download = async (_source, dest) => {
       await seedTemplateFiles(fs, dest)
     }
-    const exec = createRecordingExec({
-      'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
-      'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
-        stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":true,"userId":"u1","email":"a@b.com"}}',
-        stderr: '',
-        exitCode: 0,
-      },
-      'pnpm run seed --user-id u1 --app-name my-app': {
-        stdout: 'CHAI_JSON:{"ok":true,"data":{"appId":"app1","appKey":"key1"}}',
-        stderr: '',
-        exitCode: 0,
-      },
-    })
     const ports = createFakePorts({
       fs,
       template,
-      exec,
-      prompts: createScriptedPrompts(['my-app', 'sqlite']),
+      exec: seededExec('my-app'),
+      prompts: createScriptedPrompts(['my-app', 'local']),
       randomBytes: fixedRandomBytes(0x22),
       log: createFakeLogger(),
     })
@@ -77,53 +73,41 @@ describe('runCreateApp', () => {
     const state = await runCreateApp(ports, { userAgent: 'pnpm/9.0.0' })
     expect(state.appName).toBe('my-app')
     expect(state.adminUserId).toBe('u1')
-    expect(parseEnv(await fs.readFile(`${state.appDir}/.env`)).CHAIBUILDER_APP_KEY).toBe('key1')
+    const env = parseEnv(await fs.readFile(`${state.appDir}/.env`))
+    expect(env.DATABASE_URL).toBe('file:./local.db')
+    expect(env.DATABASE_AUTH_TOKEN).toBeUndefined()
+    expect(env.CHAIBUILDER_APP_KEY).toBe('key1')
   })
 
-  it('postgres url retry then success', async () => {
+  it('remote sqlite writes url + auth token', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs, 'postgres')
-    template.download = async (_s, dest) => {
+    await seedAssets(fs)
+    template.download = async (_source, dest) => {
       await seedTemplateFiles(fs, dest)
     }
-    const net = createFakeNet({ failTimes: 1 })
-    const exec = createRecordingExec({
-      'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
-      'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
-        stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":true,"userId":"u1"}}',
-        stderr: '',
-        exitCode: 0,
-      },
-      'pnpm run seed --user-id u1 --app-name pg-app': {
-        stdout: 'CHAI_JSON:{"ok":true,"data":{"appId":"a","appKey":"k"}}',
-        stderr: '',
-        exitCode: 0,
-      },
-    })
     const ports = createFakePorts({
       fs,
       template,
-      exec,
-      net,
+      exec: seededExec('remote-app'),
       prompts: createScriptedPrompts([
-        'pg-app',
-        'postgres',
-        'postgresql://localhost/db',
-        'postgresql://localhost/db',
+        'remote-app',
+        'remote',
+        'libsql://my-db.turso.io',
+        'tok_abc',
       ]),
     })
 
     const state = await runCreateApp(ports, { userAgent: 'pnpm/9' })
-    expect(state.dbChoice).toBe('postgres')
-    expect(net.attempts).toBe(2)
+    const env = parseEnv(await fs.readFile(`${state.appDir}/.env`))
+    expect(env.DATABASE_URL).toBe('libsql://my-db.turso.io')
+    expect(env.DATABASE_AUTH_TOKEN).toBe('tok_abc')
   })
 
   it('migrate failure', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs, 'sqlite')
+    await seedAssets(fs)
     template.download = async (_s, dest) => {
       await seedTemplateFiles(fs, dest)
     }
@@ -135,7 +119,7 @@ describe('runCreateApp', () => {
       fs,
       template,
       exec,
-      prompts: createScriptedPrompts(['fail-app', 'sqlite']),
+      prompts: createScriptedPrompts(['fail-app', 'local']),
     })
 
     await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toBeInstanceOf(CliError)
@@ -144,7 +128,7 @@ describe('runCreateApp', () => {
   it('missing CHAI_JSON from check-admin', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs, 'sqlite')
+    await seedAssets(fs)
     template.download = async (_s, dest) => {
       await seedTemplateFiles(fs, dest)
     }
@@ -161,7 +145,7 @@ describe('runCreateApp', () => {
       fs,
       template,
       exec,
-      prompts: createScriptedPrompts(['json-miss', 'sqlite']),
+      prompts: createScriptedPrompts(['json-miss', 'local']),
     })
 
     await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toMatchObject({

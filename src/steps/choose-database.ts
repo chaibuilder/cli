@@ -1,50 +1,40 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
-import { dequoteUrl, validatePostgresUrlShape } from '../lib/postgres-url.js'
+import { dequoteUrl, validateLibsqlUrlShape } from '../lib/sqlite-url.js'
 
-const MAX_RETRIES = 5
+const LOCAL_DB_URL = 'file:./local.db'
 
 export const chooseDatabase: Step = async (ctx, ports) => {
-  const dbChoice = await ports.prompts.select({
-    message: 'Database',
+  const mode = await ports.prompts.select({
+    message: 'SQLite database',
     options: [
-      { value: 'sqlite' as const, label: 'SQLite', hint: 'local file, zero config' },
-      { value: 'postgres' as const, label: 'Postgres', hint: 'production-ready' },
+      { value: 'local' as const, label: 'Local file', hint: `${LOCAL_DB_URL}, zero config` },
+      { value: 'remote' as const, label: 'Remote (libSQL/Turso)', hint: 'url + auth token' },
     ],
-    initialValue: 'sqlite',
+    initialValue: 'local',
   })
-  if (ports.prompts.isCancel(dbChoice)) throw new CliError('Cancelled')
+  if (ports.prompts.isCancel(mode)) throw new CliError('Cancelled')
 
-  if (dbChoice === 'sqlite') {
-    return { dbChoice: 'sqlite', databaseUrl: 'file:./local.db' }
+  if (mode === 'local') {
+    return { dbChoice: 'sqlite', databaseUrl: LOCAL_DB_URL, databaseAuthToken: undefined }
   }
 
-  let previous = ctx.databaseUrl || ''
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-    const raw = await ports.prompts.text({
-      message: 'Postgres connection URL',
-      placeholder: 'postgresql://user:pass@localhost:5432/db',
-      defaultValue: previous || undefined,
-      validate: (v) => validatePostgresUrlShape(v),
-    })
-    if (ports.prompts.isCancel(raw)) throw new CliError('Cancelled')
+  const previous =
+    ctx.databaseUrl && ctx.databaseUrl !== LOCAL_DB_URL ? ctx.databaseUrl : undefined
+  const raw = await ports.prompts.text({
+    message: 'libSQL database URL',
+    placeholder: 'libsql://your-db.turso.io',
+    defaultValue: previous,
+    validate: (v) => validateLibsqlUrlShape(v),
+  })
+  if (ports.prompts.isCancel(raw)) throw new CliError('Cancelled')
+  const url = dequoteUrl(String(raw))
 
-    const url = dequoteUrl(String(raw))
-    const shapeErr = validatePostgresUrlShape(url)
-    if (shapeErr) {
-      ports.log.warn(shapeErr)
-      previous = url
-      continue
-    }
+  const token = await ports.prompts.password({
+    message: 'Auth token (leave blank if none)',
+  })
+  if (ports.prompts.isCancel(token)) throw new CliError('Cancelled')
+  const authToken = String(token).trim() || undefined
 
-    try {
-      await ports.net.checkPostgres(url, 5000)
-      return { dbChoice: 'postgres', databaseUrl: url }
-    } catch (err) {
-      ports.log.warn(`Could not connect to Postgres: ${err instanceof Error ? err.message : String(err)}`)
-      previous = url
-    }
-  }
-
-  throw new CliError('Could not connect to Postgres after multiple attempts')
+  return { dbChoice: 'sqlite', databaseUrl: url, databaseAuthToken: authToken }
 }

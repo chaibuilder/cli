@@ -4,7 +4,6 @@ import type {
   ExecResult,
   FsPort,
   LoggerPort,
-  NetPort,
   Ports,
   PromptsPort,
   TemplatePort,
@@ -205,24 +204,6 @@ export function createRecordingExec(
   }
 }
 
-export function createFakeNet(opts: { failTimes?: number; error?: Error } = {}): NetPort & {
-  attempts: number
-} {
-  let attempts = 0
-  const failTimes = opts.failTimes ?? 0
-  return {
-    get attempts() {
-      return attempts
-    },
-    async checkPostgres() {
-      attempts++
-      if (attempts <= failTimes) {
-        throw opts.error ?? new Error('connection refused')
-      }
-    },
-  }
-}
-
 export function createFakeTemplate(): TemplatePort & { downloads: { source: string; dest: string }[] } {
   const downloads: { source: string; dest: string }[] = []
   return {
@@ -270,7 +251,6 @@ export function createFakePorts(partial: Partial<Ports> & { fs?: FakeFs } = {}):
     prompts: partial.prompts ?? createScriptedPrompts([]),
     fs,
     exec: partial.exec ?? createRecordingExec({}),
-    net: partial.net ?? createFakeNet(),
     template: partial.template ?? createFakeTemplate(),
     log,
     randomBytes: partial.randomBytes ?? fixedRandomBytes(),
