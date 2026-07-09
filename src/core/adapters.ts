@@ -64,6 +64,4 @@ export type Ports = {
   template: TemplatePort
   log: LoggerPort
   randomBytes: (size: number) => Buffer
-  /** Absolute path to bundled CLI assets (cli-templates/, scripts/cli/). */
-  assetsRoot: string
 }

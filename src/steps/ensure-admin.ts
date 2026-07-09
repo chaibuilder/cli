@@ -1,12 +1,13 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
-import { extractJsonProtocol } from '../lib/json-protocol.js'
-import { execArgs } from '../lib/package-manager.js'
+import { runAdminOp } from '../lib/admin-runner.js'
 
 export const ensureAdmin: Step = async (ctx, ports) => {
-  const check = execArgs(ctx.packageManager, ['tsx', 'scripts/cli/check-admin.ts'])
-  const checkResult = await ports.exec.run(check.cmd, check.args, { cwd: ctx.appDir })
-  const parsed = extractJsonProtocol(checkResult.stdout)
+  const parsed = await runAdminOp(ports, {
+    appDir: ctx.appDir,
+    packageManager: ctx.packageManager,
+    op: 'check',
+  })
 
   if (!parsed.ok) {
     throw new CliError(parsed.error, 'Expected CHAI_JSON from check-admin')
@@ -29,16 +30,13 @@ export const ensureAdmin: Step = async (ctx, ports) => {
   })
   if (ports.prompts.isCancel(password)) throw new CliError('Cancelled')
 
-  const create = execArgs(ctx.packageManager, [
-    'tsx',
-    'scripts/cli/create-admin.ts',
-    '--email',
-    String(email),
-    '--password',
-    String(password),
-  ])
-  const createResult = await ports.exec.run(create.cmd, create.args, { cwd: ctx.appDir })
-  const created = extractJsonProtocol(createResult.stdout)
+  const created = await runAdminOp(ports, {
+    appDir: ctx.appDir,
+    packageManager: ctx.packageManager,
+    op: 'create',
+    email: String(email),
+    password: String(password),
+  })
   if (!created.ok) {
     throw new CliError(created.error, 'Failed to create admin user')
   }

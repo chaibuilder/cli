@@ -12,25 +12,10 @@ import {
   fixedRandomBytes,
 } from '../fakes.js'
 
-const manifest = JSON.stringify({
-  variants: {
-    sqlite: {
-      files: [{ from: 'db/sqlite/payload-db.ts', to: 'src/db/payload-db.ts' }],
-    },
-  },
-  cleanup: ['cli-templates'],
-})
+const CHECK_ADMIN = 'pnpm exec tsx .chaibuilder-admin-runner.ts --op check'
 
-const ASSETS = '/assets'
-
-// Bundled CLI assets (shipped with the package, copied into the app by writeCliAssets).
-async function seedAssets(fs: ReturnType<typeof createFakeFs>) {
-  await fs.writeFile(`${ASSETS}/cli-templates/manifest.json`, manifest)
-  await fs.writeFile(`${ASSETS}/cli-templates/db/sqlite/payload-db.ts`, 'export const db = "sqlite"')
-  await fs.writeFile(`${ASSETS}/scripts/cli/check-admin.ts`, '// check-admin')
-}
-
-// Files provided by the downloaded template itself.
+// Files provided by the downloaded template itself (db files, scripts, etc.
+// now ship with the template — the CLI no longer copies anything in).
 async function seedTemplateFiles(fs: ReturnType<typeof createFakeFs>, appDir: string) {
   await fs.writeFile(`${appDir}/.env.example`, 'FOO=1\n')
   await fs.writeFile(`${appDir}/pnpm-lock.yaml`, '')
@@ -40,7 +25,7 @@ function seededExec(appName: string) {
   return createRecordingExec({
     'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
     'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-    'pnpm exec tsx scripts/cli/check-admin.ts': {
+    [CHECK_ADMIN]: {
       stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":true,"userId":"u1","email":"a@b.com"}}',
       stderr: '',
       exitCode: 0,
@@ -57,7 +42,6 @@ describe('runCreateApp', () => {
   it('happy path local sqlite', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs)
     template.download = async (_source, dest) => {
       await seedTemplateFiles(fs, dest)
     }
@@ -82,7 +66,6 @@ describe('runCreateApp', () => {
   it('remote sqlite writes url + auth token', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs)
     template.download = async (_source, dest) => {
       await seedTemplateFiles(fs, dest)
     }
@@ -107,7 +90,6 @@ describe('runCreateApp', () => {
   it('migrate failure', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs)
     template.download = async (_s, dest) => {
       await seedTemplateFiles(fs, dest)
     }
@@ -128,14 +110,13 @@ describe('runCreateApp', () => {
   it('missing CHAI_JSON from check-admin', async () => {
     const fs = createFakeFs('/work')
     const template = createFakeTemplate()
-    await seedAssets(fs)
     template.download = async (_s, dest) => {
       await seedTemplateFiles(fs, dest)
     }
     const exec = createRecordingExec({
       'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
       'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
+      [CHECK_ADMIN]: {
         stdout: 'no protocol',
         stderr: '',
         exitCode: 0,

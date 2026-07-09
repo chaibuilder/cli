@@ -7,8 +7,7 @@
     "chaibuilder-app": "./dist/index.js"
   },
   "files": [
-    "dist",
-    "assets"
+    "dist"
   ],
   "engines": {
     "node": ">=18"

@@ -255,6 +255,5 @@ export function createFakePorts(partial: Partial<Ports> & { fs?: FakeFs } = {}):
     template: partial.template ?? createFakeTemplate(),
     log,
     randomBytes: partial.randomBytes ?? fixedRandomBytes(),
-    assetsRoot: partial.assetsRoot ?? '/assets',
   }
 }

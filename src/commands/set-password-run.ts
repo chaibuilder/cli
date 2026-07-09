@@ -1,7 +1,7 @@
 import type { Ports } from '../core/adapters.js'
 import { CliError } from '../core/errors.js'
-import { extractJsonProtocol } from '../lib/json-protocol.js'
-import { detectPackageManager, execArgs } from '../lib/package-manager.js'
+import { runAdminOp } from '../lib/admin-runner.js'
+import { detectPackageManager } from '../lib/package-manager.js'
 
 export async function runSetPassword(
   ports: Ports,
@@ -36,17 +36,14 @@ export async function runSetPassword(
     bun: await ports.fs.exists(ports.fs.join(cwd, 'bun.lockb')),
   }
   const pm = detectPackageManager(opts.userAgent ?? process.env.npm_config_user_agent, lockfiles)
-  const { cmd, args } = execArgs(pm, [
-    'tsx',
-    'scripts/cli/set-password.ts',
-    '--email',
-    email,
-    '--password',
-    password,
-  ])
 
-  const result = await ports.exec.run(cmd, args, { cwd })
-  const parsed = extractJsonProtocol(result.stdout)
+  const parsed = await runAdminOp(ports, {
+    appDir: cwd,
+    packageManager: pm,
+    op: 'set',
+    email,
+    password,
+  })
   if (!parsed.ok) {
     throw new CliError(parsed.error, 'Expected CHAI_JSON from set-password')
   }

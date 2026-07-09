@@ -8,12 +8,15 @@ import {
   createScriptedPrompts,
 } from '../fakes.js'
 
+const RUNNER_SET =
+  'pnpm exec tsx .chaibuilder-admin-runner.ts --op set --email a@b.com --password secret123'
+
 describe('runSetPassword', () => {
   it('happy path with flags', async () => {
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/pnpm-lock.yaml', '')
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/set-password.ts --email a@b.com --password secret123': {
+      [RUNNER_SET]: {
         stdout: 'CHAI_JSON:{"ok":true,"data":{"updated":true}}',
         stderr: '',
         exitCode: 0,
@@ -32,7 +35,7 @@ describe('runSetPassword', () => {
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/pnpm-lock.yaml', '')
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/set-password.ts --email a@b.com --password secret123': {
+      [RUNNER_SET]: {
         stdout: 'CHAI_JSON:{"ok":true,"data":{}}',
         stderr: '',
         exitCode: 0,
@@ -51,7 +54,7 @@ describe('runSetPassword', () => {
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/pnpm-lock.yaml', '')
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/set-password.ts --email a@b.com --password secret123': {
+      [RUNNER_SET]: {
         stdout: 'ok',
         stderr: '',
         exitCode: 0,

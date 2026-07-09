@@ -1,8 +1,7 @@
 import * as p from '@clack/prompts'
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
-import { existsSync, promises as fsp } from 'node:fs'
+import { promises as fsp } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { execa } from 'execa'
 import { downloadTemplate } from 'giget'
 import type {
@@ -145,18 +144,6 @@ function createLog(): LoggerPort {
   }
 }
 
-function findAssetsRoot(): string {
-  let dir = path.dirname(fileURLToPath(import.meta.url))
-  for (let i = 0; i < 6; i++) {
-    const candidate = path.join(dir, 'assets')
-    if (existsSync(candidate)) return candidate
-    const parent = path.dirname(dir)
-    if (parent === dir) break
-    dir = parent
-  }
-  return path.join(dir, 'assets')
-}
-
 export function createRealPorts(): Ports {
   return {
     prompts: createPrompts(),
@@ -165,6 +152,5 @@ export function createRealPorts(): Ports {
     template: createTemplate(),
     log: createLog(),
     randomBytes: (size) => nodeRandomBytes(size),
-    assetsRoot: findAssetsRoot(),
   }
 }

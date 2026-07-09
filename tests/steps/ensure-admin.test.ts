@@ -19,7 +19,7 @@ const ctx: WizardState = {
 describe('ensureAdmin', () => {
   it('reuses existing admin', async () => {
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
+      'pnpm exec tsx .chaibuilder-admin-runner.ts --op check': {
         stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":true,"userId":"u1","email":"a@b.com"}}',
         stderr: '',
         exitCode: 0,
@@ -32,16 +32,17 @@ describe('ensureAdmin', () => {
 
   it('creates admin when missing', async () => {
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
+      'pnpm exec tsx .chaibuilder-admin-runner.ts --op check': {
         stdout: 'CHAI_JSON:{"ok":true,"data":{"exists":false}}',
         stderr: '',
         exitCode: 0,
       },
-      'pnpm exec tsx scripts/cli/create-admin.ts --email admin@ex.com --password password123': {
-        stdout: 'CHAI_JSON:{"ok":true,"data":{"userId":"u2"}}',
-        stderr: '',
-        exitCode: 0,
-      },
+      'pnpm exec tsx .chaibuilder-admin-runner.ts --op create --email admin@ex.com --password password123':
+        {
+          stdout: 'CHAI_JSON:{"ok":true,"data":{"userId":"u2"}}',
+          stderr: '',
+          exitCode: 0,
+        },
     })
     const ports = createFakePorts({
       exec,
@@ -53,7 +54,7 @@ describe('ensureAdmin', () => {
 
   it('fails on missing CHAI_JSON', async () => {
     const exec = createRecordingExec({
-      'pnpm exec tsx scripts/cli/check-admin.ts': {
+      'pnpm exec tsx .chaibuilder-admin-runner.ts --op check': {
         stdout: 'no json here',
         stderr: '',
         exitCode: 0,
