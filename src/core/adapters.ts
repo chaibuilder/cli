@@ -47,6 +47,7 @@ export type TemplatePort = {
 }
 
 export type LoggerPort = {
+  banner(msg: string): void
   intro(msg: string): void
   outro(msg: string): void
   info(msg: string): void

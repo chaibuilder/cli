@@ -127,6 +127,7 @@ function createTemplate(): TemplatePort {
 
 function createLog(): LoggerPort {
   return {
+    banner: (msg) => process.stdout.write(msg + '\n'),
     intro: (msg) => p.intro(msg),
     outro: (msg) => p.outro(msg),
     info: (msg) => p.log.info(msg),

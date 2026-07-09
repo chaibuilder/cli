@@ -13,7 +13,7 @@ import { runMigrations } from '../steps/run-migrations.js'
 import { seedApp } from '../steps/seed-app.js'
 import { writeCliAssets } from '../steps/write-cli-assets.js'
 import { writeEnv } from '../steps/write-env.js'
-import { introMessage } from '../ui/messages.js'
+import { bannerMessage, introMessage } from '../ui/messages.js'
 
 export const createAppSteps = [
   promptAppName,
@@ -34,6 +34,7 @@ export async function runCreateApp(
   ports: Ports,
   initial?: Partial<WizardState>,
 ): Promise<WizardState> {
+  ports.log.banner(bannerMessage())
   ports.log.intro(introMessage())
   const state: WizardState = {
     appName: '',

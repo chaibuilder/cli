@@ -223,6 +223,7 @@ export function createFakeLogger(): LoggerPort & {
   }
   return {
     messages,
+    banner: push('banner'),
     intro: push('intro'),
     outro: push('outro'),
     info: push('info'),
