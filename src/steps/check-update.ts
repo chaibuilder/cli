@@ -3,7 +3,7 @@ import { detectPackageManager } from '../lib/package-manager.js'
 
 export const checkUpdate: Step = async (ctx, ports) => {
   const spinner = ports.log.spinner()
-  spinner.start('Checking for CLI updates...')
+  spinner.start('Checking for update...')
   try {
     const { stdout } = await ports.exec.run('npm', ['view', 'chaibuilder-app', 'version'])
     const latestVersion = stdout.trim()

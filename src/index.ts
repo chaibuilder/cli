@@ -1,8 +1,6 @@
 import { defineCommand, runMain } from 'citty'
 import { checkEnvCommand } from './commands/check-env.js'
 import { createAppCommand } from './commands/create-app.js'
-import { setPasswordCommand } from './commands/set-password.js'
-
 const main = defineCommand({
   meta: {
     name: 'chaibuilder-app',
@@ -10,8 +8,7 @@ const main = defineCommand({
     description: 'Scaffold a ChaiBuilder app',
   },
   subCommands: {
-    'create-app': createAppCommand,
-    'set-password': setPasswordCommand,
+    create: createAppCommand,
     'check-env': checkEnvCommand,
   },
 })
