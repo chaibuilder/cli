@@ -2,7 +2,8 @@ import pc from 'picocolors'
 
 
 export function bannerMessage(): string {
-  return ''
+  return `
+  `
 }
 
 export function introMessage(): string {
