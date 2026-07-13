@@ -18,16 +18,16 @@
     "dev": "tsx src/index.ts"
   },
   "dependencies": {
-    "@clack/prompts": "^0.10.0",
-    "citty": "^0.1.6",
+    "@clack/prompts": "^1.7.0",
+    "citty": "^0.2.2",
     "execa": "^9.5.2",
-    "giget": "^1.2.5",
+    "giget": "^3.3.0",
     "picocolors": "^1.1.1"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",
-    "tsx": "^4.19.3",
     "tsup": "^8.4.0",
+    "tsx": "^4.19.3",
     "typescript": "^5.8.2",
     "vitest": "^3.0.9"
   }

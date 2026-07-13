@@ -1,25 +1,19 @@
 # chaibuilder-app
 
-Scaffold a ChaiBuilder app.
+Scaffold a ChaiBuilder app effortlessly with an interactive CLI.
 
 ## Usage
 
-```bash
-npx chaibuilder-app create-app
-```
-
-### Other commands
+You can create a new app without installing the CLI globally by using `npx`:
 
 ```bash
-npx chaibuilder-app set-password --email you@example.com --password secret
-npx chaibuilder-app check-env
+npx chaibuilder-app create
 ```
 
-## Development
+This interactive command will guide you through setting up your project.
 
-```bash
-pnpm install
-pnpm test
-pnpm build
-pnpm dev create-app
-```
+---
+
+## About the `create` Command
+
+With a few prompts about your project name and database needs, it will create a starting point for you.
