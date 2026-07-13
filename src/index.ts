@@ -1,10 +1,15 @@
+import { createRequire } from 'node:module'
 import { defineCommand, runMain } from 'citty'
 import { checkEnvCommand } from './commands/check-env.js'
 import { createAppCommand } from './commands/create-app.js'
+
+const require = createRequire(import.meta.url)
+const pkg = require('../package.json')
+
 const main = defineCommand({
   meta: {
     name: 'chaibuilder-app',
-    version: '0.1.0',
+    version: pkg.version,
     description: 'Scaffold a ChaiBuilder app',
   },
   subCommands: {
