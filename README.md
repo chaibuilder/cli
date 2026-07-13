@@ -1,4 +1,4 @@
-<img src="https://www.chaibuilder.com/api/media/file/screenshot-2026-07-10-at-1-13--dz7CsX3lD8.png" alt="ChaiBuilder" width="400" style="background: #0d0d0f; border-radius: 8px; padding: 0 30px;" />
+![ChaiBuilder](https://www.chaibuilder.com/api/media/file/screenshot-2026-07-10-at-1-13--dz7CsX3lD8.png)
 
 Scaffold a ChaiBuilder app effortlessly with an interactive CLI.
 
