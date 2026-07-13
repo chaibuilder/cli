@@ -54,7 +54,7 @@ export type LoggerPort = {
   success(msg: string): void
   warn(msg: string): void
   error(msg: string): void
-  spinner(): { start(msg: string): void; stop(msg: string): void; error(msg: string): void }
+  spinner(): { start(msg: string): void; stop(msg: string): void; error(msg: string): void; message(msg: string): void }
 }
 
 export type Ports = {

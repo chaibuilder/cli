@@ -36,5 +36,9 @@ export function finalSuccess(opts: { appDir: string; pm: string }): string {
     `  ${opts.pm} dev`,
     '',
     'Open http://localhost:3000/admin',
+    '',
+    'Please remember to setup your media storage.',
+    '',
+    'Happy building!',
   ].join('\n')
 }

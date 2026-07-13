@@ -17,7 +17,7 @@ export function detectPackageManager(
   if (lockfiles.yarn) return 'yarn'
   if (lockfiles.npm) return 'npm'
 
-  return 'pnpm'
+  return 'npm'
 }
 
 export function installArgs(pm: PackageManager): { cmd: string; args: string[] } {

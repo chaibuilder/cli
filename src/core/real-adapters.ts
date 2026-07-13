@@ -139,6 +139,7 @@ function createLog(): LoggerPort {
         start: (msg) => s.start(msg),
         stop: (msg) => s.stop(msg),
         error: (msg) => s.stop(msg),
+        message: (msg) => s.message(msg),
       }
     },
   }
