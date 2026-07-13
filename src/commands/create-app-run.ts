@@ -28,7 +28,7 @@ export async function runCreateApp(
   ports: Ports,
   initial?: Partial<WizardState>,
 ): Promise<WizardState> {
-  // ports.log.banner(bannerMessage())
+  ports.log.banner(bannerMessage())
   ports.log.intro(introMessage())
   const state: WizardState = {
     appName: '',
