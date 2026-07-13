@@ -20,7 +20,7 @@ export function finalSuccess(opts: { appDir: string; pm: string }): string {
     `  cd ${opts.appDir}`,
     `  ${opts.pm} dev`,
     '',
-    'Open http://localhost:3000/admin',
+    'Go to http://localhost:3000/admin',
     '',
     'Please remember to setup your media storage.',
     '',
