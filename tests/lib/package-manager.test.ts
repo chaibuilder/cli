@@ -23,8 +23,8 @@ describe('detectPackageManager', () => {
     expect(detectPackageManager(undefined, { npm: true })).toBe('npm')
   })
 
-  it('defaults to pnpm', () => {
-    expect(detectPackageManager(undefined, {})).toBe('pnpm')
+  it('defaults to npm', () => {
+    expect(detectPackageManager(undefined, {})).toBe('npm')
   })
 })
 
