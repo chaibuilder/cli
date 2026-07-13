@@ -1,4 +1,6 @@
 import * as p from '@clack/prompts'
+
+
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 import { promises as fsp } from 'node:fs'
 import path from 'node:path'
@@ -34,7 +36,7 @@ function createPrompts(): PromptsPort {
     async select(opts) {
       const result = await p.select({
         message: opts.message,
-        options: opts.options,
+        options: opts.options as any,
         initialValue: opts.initialValue,
       })
       return result as never
@@ -134,7 +136,7 @@ function createLog(): LoggerPort {
     warn: (msg) => p.log.warn(msg),
     error: (msg) => p.log.error(msg),
     spinner: () => {
-      const s = p.spinner()
+      const s = p.spinner({ indicator: 'dots' })
       return {
         start: (msg) => s.start(msg),
         stop: (msg) => s.stop(msg),

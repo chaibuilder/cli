@@ -2,11 +2,11 @@ import pc from 'picocolors'
 
 
 export function bannerMessage(): string {
-  return [].join('\n')
+  return ''
 }
 
 export function introMessage(): string {
-  return 'Create a ChaiBuilder app'
+  return `Create a ${pc.bold(pc.yellow('chaiBuilder'))} app`
 }
 
 export function cancelledMessage(): string {
