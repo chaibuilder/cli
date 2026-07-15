@@ -18,6 +18,14 @@ vi.mock('@libsql/client', () => ({
   })
 }))
 
+vi.mock('../../src/lib/package-manager.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/lib/package-manager.js')>()
+  return {
+    ...actual,
+    getInstalledNodeManagers: () => ['pnpm', 'npm', 'yarn', 'bun']
+  }
+})
+
 // Files provided by the downloaded template itself (db files, scripts, etc.
 // now ship with the template — the CLI no longer copies anything in).
 async function seedTemplateFiles(fs: ReturnType<typeof createFakeFs>, appDir: string) {
