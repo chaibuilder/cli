@@ -2,7 +2,14 @@ import { createRequire } from 'node:module'
 import type { Step } from '../core/context.js'
 
 const require = createRequire(import.meta.url)
-const pkg = require('../../package.json')
+let pkg: any;
+try {
+  // Production (bundled in dist/index.js)
+  pkg = require('../package.json')
+} catch {
+  // Dev (running from src/steps/check-update.ts)
+  pkg = require('../../package.json')
+}
 
 export const checkUpdate: Step = async (_ctx, ports) => {
   const spinner = ports.log.spinner()
