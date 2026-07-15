@@ -1,8 +1,14 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CliError } from '../../src/core/errors.js'
 import type { WizardState } from '../../src/core/context.js'
 import { chooseDatabase } from '../../src/steps/choose-database.js'
 import { createFakePorts, createScriptedPrompts } from '../fakes.js'
+
+vi.mock('@libsql/client', () => ({
+  createClient: () => ({
+    execute: async () => ({ rows: [] })
+  })
+}))
 
 const base: WizardState = {
   appName: 'app',

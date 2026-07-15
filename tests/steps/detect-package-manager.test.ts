@@ -1,7 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { WizardState } from '../../src/core/context.js'
 import { detectPm } from '../../src/steps/detect-package-manager.js'
 import { createFakeFs, createFakePorts } from '../fakes.js'
+
+vi.mock('../../src/lib/package-manager.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../src/lib/package-manager.js')>()
+  return {
+    ...actual,
+    getInstalledNodeManagers: () => ['pnpm', 'npm', 'yarn', 'bun']
+  }
+})
 
 describe('detectPm', () => {
   it('uses userAgent from ctx', async () => {

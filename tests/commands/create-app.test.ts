@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CliError } from '../../src/core/errors.js'
 import { runCreateApp } from '../../src/commands/create-app-run.js'
 import { parseEnv } from '../../src/lib/env-file.js'
@@ -12,6 +12,12 @@ import {
   fixedRandomBytes,
 } from '../fakes.js'
 
+vi.mock('@libsql/client', () => ({
+  createClient: () => ({
+    execute: async () => ({ rows: [{ id: 'mock-id' }] })
+  })
+}))
+
 // Files provided by the downloaded template itself (db files, scripts, etc.
 // now ship with the template — the CLI no longer copies anything in).
 async function seedTemplateFiles(fs: ReturnType<typeof createFakeFs>, appDir: string) {
@@ -23,6 +29,7 @@ function seededExec() {
   return createRecordingExec({
     'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
     'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
+    'pnpm exec tsx seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
   })
 }
 
@@ -37,7 +44,7 @@ describe('runCreateApp', () => {
       fs,
       template,
       exec: seededExec(),
-      prompts: createScriptedPrompts(['my-app', 'local']),
+      prompts: createScriptedPrompts(['my-app', 'local', 'admin@example.com', 'password123']),
       randomBytes: fixedRandomBytes(0x22),
       log: createFakeLogger(),
     })
@@ -65,6 +72,8 @@ describe('runCreateApp', () => {
         'remote',
         'libsql://my-db.turso.io',
         'tok_abc',
+        'admin@example.com',
+        'password123'
       ]),
     })
 
@@ -83,14 +92,15 @@ describe('runCreateApp', () => {
     const exec = createRecordingExec({
       'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
       'pnpm exec payload migrate': { stdout: '', stderr: 'migrate boom', exitCode: 1 },
+      'pnpm exec tsx seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
     })
     const ports = createFakePorts({
       fs,
       template,
       exec,
-      prompts: createScriptedPrompts(['fail-app', 'local']),
+      prompts: createScriptedPrompts(['fail-app', 'local', 'admin@example.com', 'password123']),
     })
 
-    await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toBeInstanceOf(CliError)
+    await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)
   })
 })

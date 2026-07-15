@@ -15,7 +15,8 @@
   "scripts": {
     "build": "tsup",
     "test": "vitest run",
-    "dev": "tsx src/index.ts"
+    "dev": "tsx src/index.ts",
+    "release-patch": "npm version patch && git push origin main --follow-tags"
   },
   "dependencies": {
     "@clack/prompts": "^1.7.0",

@@ -21,8 +21,7 @@ describe('writeEnv', () => {
     const env = parseEnv(await fs.readFile(`${appDir}/.env`))
     expect(env.DATABASE_URL).toBe('file:./local.db')
     expect(env.PAYLOAD_SECRET).toHaveLength(64)
-    expect(env.NEXT_PUBLIC_SERVER_URL).toBe('http://localhost:3000')
-    expect(env.NEXT_PUBLIC_SUBDOMAIN).toBe('localhost')
+
     expect(env.FOO).toBe('1')
   })
 

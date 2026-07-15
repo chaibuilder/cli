@@ -22,8 +22,10 @@ export const detectPm: Step = async (ctx, ports) => {
     );
   }
 
-  if (installedManagers && installedManagers?.length > 0) {
-    packageManager = installedManagers[0];
+  if (packageManager && installedManagers.includes(packageManager)) {
+    // Keep the detected one
+  } else if (installedManagers.length === 1) {
+    packageManager = installedManagers[0]!;
   } else {
     packageManager = (await ports.prompts.select({
       message: "Which package manager would you like to use?",

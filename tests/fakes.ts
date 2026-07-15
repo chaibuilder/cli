@@ -234,6 +234,7 @@ export function createFakeLogger(): LoggerPort & {
       start: push('spinner:start'),
       stop: push('spinner:stop'),
       error: push('spinner:error'),
+      message: push('spinner:message'),
     }),
   }
 }

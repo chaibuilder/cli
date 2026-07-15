@@ -35,21 +35,21 @@ export function getInstalledNodeManagers(): PackageManager[] {
 export function detectPackageManager(
   userAgent: string | undefined,
   lockfiles: { pnpm?: boolean; npm?: boolean; yarn?: boolean; bun?: boolean },
-): PackageManager | undefined {
+): PackageManager {
   if (userAgent) {
     const ua = userAgent.toLowerCase()
-    if (ua.includes('pnpm')) return 'pnpm'
-    if (ua.includes('npm')) return 'npm'
-    if (ua.includes('yarn')) return 'yarn'
-    if (ua.includes('bun')) return 'bun'
+    if (ua.startsWith('pnpm')) return 'pnpm'
+    if (ua.startsWith('bun')) return 'bun'
+    if (ua.startsWith('yarn')) return 'yarn'
+    if (ua.startsWith('npm')) return 'npm'
   }
 
   if (lockfiles.pnpm) return 'pnpm'
-  if (lockfiles.npm) return 'npm'
-  if (lockfiles.yarn) return 'yarn'
   if (lockfiles.bun) return 'bun'
+  if (lockfiles.yarn) return 'yarn'
+  if (lockfiles.npm) return 'npm'
 
-  return undefined
+  return 'npm'
 }
 
 export function installArgs(pm: PackageManager): { cmd: string; args: string[] } {
