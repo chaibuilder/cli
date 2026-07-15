@@ -19,10 +19,15 @@
   },
   "dependencies": {
     "@clack/prompts": "^1.7.0",
+    "@libsql/client": "^0.17.4",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
     "citty": "^0.2.2",
     "execa": "^9.5.2",
     "giget": "^3.3.0",
-    "picocolors": "^1.1.1"
+    "picocolors": "^1.1.1",
+    "sqlite": "^5.1.1",
+    "sqlite3": "^6.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.13.10",

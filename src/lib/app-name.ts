@@ -1,5 +1,5 @@
 export function normalizeAppName(input: string): string {
-  return input
+  return String(input || '')
     .trim()
     .toLowerCase()
     .replace(/\s+/g, '-')

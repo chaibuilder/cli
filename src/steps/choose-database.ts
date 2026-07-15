@@ -1,6 +1,7 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
 import { dequoteUrl, validateLibsqlUrlShape } from '../lib/sqlite-url.js'
+import { createClient } from '@libsql/client'
 
 const LOCAL_DB_URL = 'file:./local.db'
 
@@ -35,6 +36,17 @@ export const chooseDatabase: Step = async (ctx, ports) => {
   })
   if (ports.prompts.isCancel(token)) throw new CliError('Cancelled')
   const authToken = String(token).trim() || undefined
+
+  const spinner = ports.log.spinner()
+  spinner.start('Verifying database connection')
+  try {
+    const client = createClient({ url, authToken })
+    await client.execute('SELECT 1')
+    spinner.stop('Database connection verified')
+  } catch (err: any) {
+    spinner.error('Failed to connect to database')
+    throw new CliError('Could not verify database connection: ' + err.message)
+  }
 
   return { dbChoice: 'sqlite', databaseUrl: url, databaseAuthToken: authToken }
 }

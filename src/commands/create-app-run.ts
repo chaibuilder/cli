@@ -9,18 +9,22 @@ import { installDeps } from '../steps/install-deps.js'
 import { outro } from '../steps/outro.js'
 import { promptAppName } from '../steps/prompt-app-name.js'
 import { runMigrations } from '../steps/run-migrations.js'
+import { seedDb } from '../steps/seed-db.js'
+import { setupAppAndUser } from '../steps/setup-app-and-user.js'
 import { writeEnv } from '../steps/write-env.js'
 import { bannerMessage, introMessage } from '../ui/messages.js'
 
 export const createAppSteps = [
   checkUpdate,
   promptAppName,
+  chooseDatabase,
   downloadTemplate,
   detectPm,
-  chooseDatabase,
   writeEnv,
   installDeps,
   runMigrations,
+  setupAppAndUser,
+  seedDb,
   outro,
 ]
 

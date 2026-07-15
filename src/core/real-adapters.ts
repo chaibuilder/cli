@@ -22,14 +22,14 @@ function createPrompts(): PromptsPort {
         message: opts.message,
         placeholder: opts.placeholder,
         defaultValue: opts.defaultValue,
-        validate: opts.validate,
+        validate: opts.validate ? (v) => opts.validate!(v as string) : undefined,
       })
       return result as string
     },
     async password(opts) {
       const result = await p.password({
         message: opts.message,
-        validate: opts.validate,
+        validate: opts.validate ? (v) => opts.validate!(v as string) : undefined,
       })
       return result as string
     },
@@ -95,12 +95,18 @@ function createExec(): ExecPort {
   return {
     async run(cmd, args, opts) {
       try {
-        const result = await execa(windowsCmd(cmd), args, {
+        const child = execa(windowsCmd(cmd), args, {
           cwd: opts?.cwd,
           env: opts?.env ? { ...process.env, ...opts.env } : process.env,
           timeout: opts?.timeout,
           reject: false,
+          stdio: opts?.stdio ?? 'pipe',
         })
+        if (opts?.onProgress) {
+          child.stdout?.on('data', (chunk) => opts.onProgress!(chunk.toString()))
+          child.stderr?.on('data', (chunk) => opts.onProgress!(chunk.toString()))
+        }
+        const result = await child
         return {
           stdout: result.stdout ?? '',
           stderr: result.stderr ?? '',
@@ -136,7 +142,7 @@ function createLog(): LoggerPort {
     warn: (msg) => p.log.warn(msg),
     error: (msg) => p.log.error(msg),
     spinner: () => {
-      const s = p.spinner({ indicator: 'dots' })
+      const s = p.spinner()
       return {
         start: (msg) => s.start(msg),
         stop: (msg) => s.stop(msg),

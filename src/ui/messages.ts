@@ -1,4 +1,5 @@
 import pc from 'picocolors'
+import path from 'node:path'
 
 
 export function bannerMessage(): string {
@@ -15,16 +16,20 @@ export function cancelledMessage(): string {
 }
 
 export function finalSuccess(opts: { appDir: string; pm: string }): string {
+  const relPath = path.relative(process.cwd(), opts.appDir) || '.'
+  const runCmd = opts.pm === 'npm' ? 'npm run dev' : `${opts.pm} dev`
+
   return [
-    `App ready at ${opts.appDir}`,
+    `${pc.green('✔')} App successfully created!`,
     '',
-    `  cd ${opts.appDir}`,
-    `  ${opts.pm} dev`,
+    `  Next steps:`,
+    `  ${pc.cyan(`cd ${relPath}`)}`,
+    `  ${pc.cyan(runCmd)}`,
     '',
-    'Go to http://localhost:3000/admin',
+    `  Then open ${pc.blue(pc.underline('http://localhost:3000/admin'))} in your browser.`,
     '',
-    'Please remember to setup your media storage.',
+    `  ${pc.yellow('Note:')} Please remember to set up your media storage and AI API token.`,
     '',
-    'Happy building!',
+    `  ${pc.magenta('Happy building!')} 🚀`,
   ].join('\n')
 }

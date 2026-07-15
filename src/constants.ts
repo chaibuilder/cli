@@ -1,5 +1,5 @@
 export const TEMPLATE_SOURCE =
-  process.env.CHAIBUILDER_TEMPLATE ?? 'github:chaibuilder/chaibuilder-app#sqlite'
+  process.env.CHAIBUILDER_TEMPLATE ?? 'github:chaibuilder/chaibuilder-app#main'
 export const DEFAULT_APP_NAME = 'my-chai-app'
 export const JSON_PROTOCOL_PREFIX = 'CHAI_JSON:'
 export const REQUIRED_ENV_VARS = [

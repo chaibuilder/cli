@@ -1,23 +1,55 @@
 import type { PackageManager } from '../core/context.js'
+import fs from 'node:fs'
+import path from 'node:path'
+
+function findExecutablePath(command: string) {
+    const envPath = process.env.PATH || '';
+    const paths = envPath.split(path.delimiter);
+    
+    const isWindows = process.platform === 'win32';
+    const extensions = isWindows 
+        ? (process.env.PATHEXT || '.COM;.EXE;.BAT;.CMD').toLowerCase().split(';') 
+        : [''];
+
+    for (const dir of paths) {
+        if (!dir) continue;
+        for (const ext of extensions) {
+            const fullPath = path.join(dir, command + ext);
+            try {
+                if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
+                    return fullPath;
+                }
+            } catch (err) {
+                continue;
+            }
+        }
+    }
+    return null;
+}
+
+export function getInstalledNodeManagers(): PackageManager[] {
+    const managers: PackageManager[] = ['pnpm', 'npm', 'yarn', 'bun'];
+    return managers.filter(pm => !!findExecutablePath(pm));
+}
 
 export function detectPackageManager(
   userAgent: string | undefined,
   lockfiles: { pnpm?: boolean; npm?: boolean; yarn?: boolean; bun?: boolean },
-): PackageManager {
+): PackageManager | undefined {
   if (userAgent) {
     const ua = userAgent.toLowerCase()
     if (ua.includes('pnpm')) return 'pnpm'
-    if (ua.includes('bun')) return 'bun'
-    if (ua.includes('yarn')) return 'yarn'
     if (ua.includes('npm')) return 'npm'
+    if (ua.includes('yarn')) return 'yarn'
+    if (ua.includes('bun')) return 'bun'
   }
 
   if (lockfiles.pnpm) return 'pnpm'
-  if (lockfiles.bun) return 'bun'
-  if (lockfiles.yarn) return 'yarn'
   if (lockfiles.npm) return 'npm'
+  if (lockfiles.yarn) return 'yarn'
+  if (lockfiles.bun) return 'bun'
 
-  return 'npm'
+  return undefined
 }
 
 export function installArgs(pm: PackageManager): { cmd: string; args: string[] } {

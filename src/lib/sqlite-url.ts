@@ -1,6 +1,6 @@
 /** Trim + strip surrounding quotes. */
 export function dequoteUrl(url: string): string {
-  return url.trim().replace(/^["']|["']$/g, '')
+  return String(url || '').trim().replace(/^["']|["']$/g, '')
 }
 
 /**

@@ -38,7 +38,7 @@ export type ExecPort = {
   run(
     cmd: string,
     args: string[],
-    opts?: { cwd?: string; env?: Record<string, string>; timeout?: number },
+    opts?: { cwd?: string; env?: Record<string, string>; timeout?: number; stdio?: 'pipe' | 'inherit' | 'ignore'; onProgress?: (data: string) => void },
   ): Promise<ExecResult>
 }
 

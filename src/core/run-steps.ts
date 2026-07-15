@@ -1,6 +1,7 @@
 import type { Ports } from './adapters.js'
 import type { Step, WizardState } from './context.js'
 import { CliError } from './errors.js'
+import pc from 'picocolors'
 
 export async function runSteps(
   steps: Step[],
@@ -13,14 +14,17 @@ export async function runSteps(
     try {
       const patch = await step(state, ports)
       if (ports.prompts.isCancel(patch)) {
-        throw new CliError('Cancelled')
+        console.error(pc.red('Cancelled'))
+        process.exit(1)
       }
       state = { ...state, ...patch }
-    } catch (err) {
+    } catch (err: any) {
       if (ports.prompts.isCancel(err)) {
-        throw new CliError('Cancelled')
+        console.error(pc.red('Cancelled'))
+        process.exit(1)
       }
-      throw err
+      console.error(pc.red(err.message || String(err)))
+      process.exit(1)
     }
   }
 
