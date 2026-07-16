@@ -37,7 +37,7 @@ function seededExec() {
   return createRecordingExec({
     'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
     'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-    'pnpm exec tsx seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
+    'pnpm exec payload run seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
   })
 }
 
@@ -100,7 +100,7 @@ describe('runCreateApp', () => {
     const exec = createRecordingExec({
       'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
       'pnpm exec payload migrate': { stdout: '', stderr: 'migrate boom', exitCode: 1 },
-      'pnpm exec tsx seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
+      'pnpm exec payload run seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
     })
     const ports = createFakePorts({
       fs,
