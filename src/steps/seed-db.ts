@@ -19,6 +19,7 @@ export const seedDb: Step = async (ctx, ports) => {
 
   const scriptContent = `
 import 'dotenv/config'
+import { writeFileSync } from 'node:fs'
 import { getPayload } from 'payload'
 import config from '${configImportPath}'
 
@@ -57,9 +58,7 @@ async function seed() {
     })
     userId = user.id
   }
-  console.log('---SEED_RESULT---')
-  console.log(JSON.stringify({ userId }))
-  console.log('---END_SEED_RESULT---')
+  writeFileSync('seed-result.json', JSON.stringify({ userId }))
 }
 
 seed().then(() => {
@@ -94,12 +93,13 @@ seed().then(() => {
       throw new Error(result.stderr || result.stdout)
     }
 
-    const output = result.stdout || ''
-    const match = output.match(/---SEED_RESULT---\n(.*)\n---END_SEED_RESULT---/)
-    if (match && match[1]) {
-      const parsed = JSON.parse(match[1])
-      userId = parsed.userId
-    } else {
+    const resultPath = ports.fs.join(ctx.appDir, 'seed-result.json')
+    if (!await ports.fs.exists(resultPath)) {
+      throw new Error('Failed to extract user ID from payload script')
+    }
+    const parsed = JSON.parse(await ports.fs.readFile(resultPath))
+    userId = parsed.userId
+    if (userId === undefined || userId === null) {
       throw new Error('Failed to extract user ID from payload script')
     }
   } catch (err: any) {
@@ -108,6 +108,7 @@ seed().then(() => {
   } finally {
     try {
       await ports.fs.writeFile(tempScriptPath, '')
+      await ports.fs.writeFile(ports.fs.join(ctx.appDir, 'seed-result.json'), '')
     } catch(e) {}
   }
 

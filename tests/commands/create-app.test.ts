@@ -33,11 +33,16 @@ async function seedTemplateFiles(fs: ReturnType<typeof createFakeFs>, appDir: st
   await fs.writeFile(`${appDir}/pnpm-lock.yaml`, '')
 }
 
-function seededExec() {
+function seededExec(fs: ReturnType<typeof createFakeFs>) {
   return createRecordingExec({
     'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
     'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
-    'pnpm exec payload run seed-temp.ts': { stdout: '---\n---SEED_RESULT---\n{"userId":1}\n---END_SEED_RESULT---\n', stderr: '', exitCode: 0 },
+    'pnpm exec payload run seed-temp.ts': (call) => {
+      const cwd = call.opts?.cwd ?? '.'
+      // The real seed script writes its result to this file; mirror that.
+      void fs.writeFile(`${cwd}/seed-result.json`, JSON.stringify({ userId: 1 }))
+      return { stdout: '', stderr: '', exitCode: 0 }
+    },
   })
 }
 
@@ -51,7 +56,7 @@ describe('runCreateApp', () => {
     const ports = createFakePorts({
       fs,
       template,
-      exec: seededExec(),
+      exec: seededExec(fs),
       prompts: createScriptedPrompts(['my-app', 'local', 'admin@example.com', 'password123']),
       randomBytes: fixedRandomBytes(0x22),
       log: createFakeLogger(),
@@ -74,7 +79,7 @@ describe('runCreateApp', () => {
     const ports = createFakePorts({
       fs,
       template,
-      exec: seededExec(),
+      exec: seededExec(fs),
       prompts: createScriptedPrompts([
         'remote-app',
         'remote',
