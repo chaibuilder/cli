@@ -32,10 +32,27 @@ export function getInstalledNodeManagers(): PackageManager[] {
     return managers.filter(pm => !!findExecutablePath(pm));
 }
 
+/** corepack ships with Node (16.9+) and can run pnpm/yarn on demand. */
+export function isCorepackAvailable(): boolean {
+  return !!findExecutablePath('corepack')
+}
+
+/** How a package-manager command is executed: directly, or shimmed through corepack. */
+export type PmRunner = 'direct' | 'corepack'
+
 export function detectPackageManager(
   userAgent: string | undefined,
   lockfiles: { pnpm?: boolean; npm?: boolean; yarn?: boolean; bun?: boolean },
 ): PackageManager {
+  // A lockfile in the scaffolded template is authoritative: installing with a
+  // different manager ignores it and re-resolves, breaking reproducibility.
+  // So the lockfile wins over the invoking tool's user-agent (e.g. npx → npm).
+  if (lockfiles.pnpm) return 'pnpm'
+  if (lockfiles.bun) return 'bun'
+  if (lockfiles.yarn) return 'yarn'
+  if (lockfiles.npm) return 'npm'
+
+  // No lockfile — defer to whatever tool invoked the CLI.
   if (userAgent) {
     const ua = userAgent.toLowerCase()
     if (ua.startsWith('pnpm')) return 'pnpm'
@@ -44,12 +61,26 @@ export function detectPackageManager(
     if (ua.startsWith('npm')) return 'npm'
   }
 
-  if (lockfiles.pnpm) return 'pnpm'
-  if (lockfiles.bun) return 'bun'
-  if (lockfiles.yarn) return 'yarn'
-  if (lockfiles.npm) return 'npm'
-
   return 'npm'
+}
+
+/**
+ * Wraps a base command so it runs through corepack, which provisions pnpm/yarn
+ * on demand even when they aren't globally installed. `@latest` is used because
+ * the template pins no `packageManager` field; add one to pin an exact version.
+ */
+export function viaCorepack(
+  base: { cmd: string; args: string[] },
+  runner: PmRunner | undefined,
+): { cmd: string; args: string[] } {
+  if (runner !== 'corepack') return base
+  return { cmd: 'corepack', args: [`${base.cmd}@latest`, ...base.args] }
+}
+
+/** The command shown in "next steps" for starting the dev server. */
+export function devCommand(pm: PackageManager, runner?: PmRunner): string {
+  const base = pm === 'npm' ? 'npm run dev' : `${pm} dev`
+  return runner === 'corepack' ? `corepack ${base}` : base
 }
 
 export function installArgs(pm: PackageManager): { cmd: string; args: string[] } {

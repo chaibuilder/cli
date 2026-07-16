@@ -5,6 +5,8 @@ export type WizardState = {
   appName: string
   appDir: string
   packageManager: PackageManager
+  /** Whether the package manager runs directly or is shimmed through corepack. */
+  packageManagerVia?: 'direct' | 'corepack'
   dbChoice: DbChoice
   databaseUrl: string
   /** libSQL/Turso auth token for a remote SQLite database (optional). */

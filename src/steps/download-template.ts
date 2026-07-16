@@ -3,7 +3,7 @@ import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
 
 export const downloadTemplate: Step = async (ctx, ports) => {
-  const spinner = ports.log.spinner()
+  const spinner = ports.log.taskSpinner({ leadingBlank: true })
   spinner.start('Downloading template…')
   try {
     await ports.template.download(TEMPLATE_SOURCE, ctx.appDir)

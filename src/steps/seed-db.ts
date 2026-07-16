@@ -3,6 +3,7 @@ import { CliError } from '../core/errors.js'
 import { createClient } from '@libsql/client'
 import { randomUUID } from 'node:crypto'
 import { upsertEnv } from '../lib/env-file.js'
+import pc from 'picocolors'
 
 export const DEFAULT_APP_THEME = {
   fontFamily: { heading: "Arial", body: "Arial" },
@@ -121,7 +122,8 @@ seed().then(() => {
   let userId: number | string | undefined = undefined
 
   try {
-    const { cmd, args } = await import('../lib/package-manager.js').then(m => m.execArgs(ctx.packageManager, ['tsx', 'seed-temp.ts']))
+    const { cmd, args } = await import('../lib/package-manager.js').then(m =>
+      m.viaCorepack(m.execArgs(ctx.packageManager, ['tsx', 'seed-temp.ts']), ctx.packageManagerVia))
     
     const result = await ports.exec.run(cmd, args, { 
       cwd: ctx.appDir,
@@ -155,7 +157,13 @@ seed().then(() => {
     } catch(e) {}
   }
 
-  // 2. Perform native sqlite inserts for apps, apps_online, app_users
+  spinner.stop('Admin user created')
+
+  // 2. Finalize: native sqlite inserts for apps, apps_online, app_users, pages
+  ports.log.message(pc.bold('[3/3] Finalizing'))
+  const finalizeSpinner = ports.log.spinner()
+  finalizeSpinner.start('Setting up your app')
+
   if (userId) {
     let url = ctx.databaseUrl
     const isLocalDb = ctx.databaseUrl.startsWith('file:')
@@ -167,7 +175,7 @@ seed().then(() => {
     try {
       const client = createClient({ url, authToken: ctx.databaseAuthToken })
 
-      spinner.message('Creating your app')
+      finalizeSpinner.message('Creating your app')
       // Insert into apps
       const newAppId = randomUUID()
       const appsResult = await client.execute({
@@ -198,7 +206,7 @@ seed().then(() => {
         args: [appUserId, userId, appId, 'admin', JSON.stringify(["*"])]
       })
 
-      spinner.message('Adding home page')
+      finalizeSpinner.message('Adding home page')
       // Insert into app_pages
       const pageId = randomUUID()
       const homeSeo = getDefaultHomeSeo(ctx.appName)
@@ -213,13 +221,13 @@ seed().then(() => {
         args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify([])]
       })
 
-      spinner.message('Final setup')
+      finalizeSpinner.message('Final setup')
     } catch (err: any) {
-      spinner.error('Failed to configure database tables')
+      finalizeSpinner.error('Failed to configure database tables')
       throw new CliError('SQL Error: ' + String(err.message))
     }
   }
-  
-  spinner.stop('Database entries configured')
+
+  finalizeSpinner.stop('Database entries configured')
   return {}
 }

@@ -223,18 +223,25 @@ export function createFakeLogger(): LoggerPort & {
   }
   return {
     messages,
-    banner: push('banner'),
     intro: push('intro'),
     outro: push('outro'),
     info: push('info'),
     success: push('success'),
     warn: push('warn'),
     error: push('error'),
+    message: push('message'),
+    note: push('note'),
     spinner: () => ({
       start: push('spinner:start'),
       stop: push('spinner:stop'),
       error: push('spinner:error'),
       message: push('spinner:message'),
+    }),
+    taskSpinner: () => ({
+      start: push('task:start'),
+      stop: push('task:stop'),
+      error: push('task:error'),
+      message: push('task:message'),
     }),
   }
 }

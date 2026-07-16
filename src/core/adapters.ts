@@ -47,14 +47,23 @@ export type TemplatePort = {
 }
 
 export type LoggerPort = {
-  banner(msg: string): void
   intro(msg: string): void
   outro(msg: string): void
   info(msg: string): void
   success(msg: string): void
   warn(msg: string): void
   error(msg: string): void
+  /** Prints a gutter line preceded by a blank `│` — used for phase headers. */
+  message(msg: string): void
+  /** Prints a tight `│  msg` line with no blank line above it. */
+  note(msg: string): void
   spinner(): { start(msg: string): void; stop(msg: string): void; error(msg: string): void; message(msg: string): void }
+  /**
+   * Like spinner(), but completed tasks render as a packed `│  ✔ msg` checklist
+   * row (no blank line between rows) instead of clack's `◇ msg`. Used only for
+   * the Database-setup steps (template / deps / migrations).
+   */
+  taskSpinner(opts?: { leadingBlank?: boolean }): { start(msg: string): void; stop(msg: string): void; error(msg: string): void; message(msg: string): void }
 }
 
 export type Ports = {
