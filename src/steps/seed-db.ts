@@ -17,6 +17,8 @@ export const seedDb: Step = async (ctx, ports) => {
     configImportPath = './payload.config.ts'
   }
 
+  const resultPath = ports.fs.join(ctx.appDir, 'seed-result.json')
+
   const scriptContent = `
 import 'dotenv/config'
 import { writeFileSync } from 'node:fs'
@@ -58,7 +60,9 @@ async function seed() {
     })
     userId = user.id
   }
-  writeFileSync('seed-result.json', JSON.stringify({ userId }))
+  const resultPath = process.env.SEED_RESULT_PATH
+  if (!resultPath) throw new Error('SEED_RESULT_PATH not set')
+  writeFileSync(resultPath, JSON.stringify({ userId }))
 }
 
 seed().then(() => {
@@ -71,6 +75,9 @@ seed().then(() => {
 
   const tempScriptPath = ports.fs.join(ctx.appDir, 'seed-temp.ts')
   await ports.fs.writeFile(tempScriptPath, scriptContent)
+
+  // Clear any stale result file from a prior run so exists() is meaningful.
+  await ports.fs.rm(resultPath, { force: true })
 
   let userId: number | string | undefined = undefined
 
@@ -86,6 +93,7 @@ seed().then(() => {
         ADMIN_PASSWORD: ctx.adminPassword,
         APP_NAME: ctx.appName,
         PAYLOAD_API_TOKEN: ctx.payloadToken || '',
+        SEED_RESULT_PATH: resultPath,
       }
     })
 
@@ -93,9 +101,9 @@ seed().then(() => {
       throw new Error(result.stderr || result.stdout)
     }
 
-    const resultPath = ports.fs.join(ctx.appDir, 'seed-result.json')
     if (!await ports.fs.exists(resultPath)) {
-      throw new Error('Failed to extract user ID from payload script')
+      const detail = (result.stderr || result.stdout || '').trim()
+      throw new Error('Failed to extract user ID from payload script' + (detail ? `\n${detail}` : ''))
     }
     const parsed = JSON.parse(await ports.fs.readFile(resultPath))
     userId = parsed.userId
@@ -107,8 +115,8 @@ seed().then(() => {
     throw new CliError(String(err.message))
   } finally {
     try {
-      await ports.fs.writeFile(tempScriptPath, '')
-      await ports.fs.writeFile(ports.fs.join(ctx.appDir, 'seed-result.json'), '')
+      await ports.fs.rm(tempScriptPath, { force: true })
+      await ports.fs.rm(resultPath, { force: true })
     } catch(e) {}
   }
 
