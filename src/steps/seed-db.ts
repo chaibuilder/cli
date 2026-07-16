@@ -4,53 +4,7 @@ import { createClient } from '@libsql/client'
 import { randomUUID } from 'node:crypto'
 import { upsertEnv } from '../lib/env-file.js'
 import pc from 'picocolors'
-
-export const DEFAULT_APP_THEME = {
-  fontFamily: { heading: "Arial", body: "Arial" },
-  borderRadius: "6px",
-  colors: {
-    background: ["#FFFFFF", "#09090B"],
-    foreground: ["#09090B", "#FFFFFF"],
-    primary: ["#2563EB", "#3B82F6"],
-    "primary-foreground": ["#FFFFFF", "#FFFFFF"],
-    secondary: ["#F4F4F5", "#27272A"],
-    "secondary-foreground": ["#09090B", "#FFFFFF"],
-    muted: ["#F4F4F5", "#27272A"],
-    "muted-foreground": ["#71717A", "#A1A1AA"],
-    accent: ["#F4F4F5", "#27272A"],
-    "accent-foreground": ["#09090B", "#FFFFFF"],
-    destructive: ["#EF4444", "#7F1D1D"],
-    "destructive-foreground": ["#FFFFFF", "#FFFFFF"],
-    border: ["#E4E4E7", "#27272A"],
-    input: ["#E4E4E7", "#27272A"],
-    ring: ["#2563EB", "#3B82F6"],
-    card: ["#FFFFFF", "#09090B"],
-    "card-foreground": ["#09090B", "#FFFFFF"],
-    popover: ["#FFFFFF", "#09090B"],
-    "popover-foreground": ["#09090B", "#FFFFFF"],
-  },
-} as const;
-
-export const DEFAULT_HOME_SEO = {
-  title: "Back At You",
-  jsonLD: "",
-  keyword: "",
-  noIndex: false,
-  ogTitle: "Back At You",
-  noFollow: false,
-  metaOther: "",
-  description: "",
-  canonicalUrl: "",
-  ogDescription: "",
-} as const;
-
-export function getDefaultHomeSeo(appName: string) {
-  return {
-    ...DEFAULT_HOME_SEO,
-    title: appName,
-    ogTitle: appName,
-  };
-}
+import { DEFAULT_APP_THEME, DEFAULT_BLOCKS, getDefaultHomeSeo } from '../constants.js'
 
 export const seedDb: Step = async (ctx, ports) => {
   if (!ctx.adminEmail || !ctx.adminPassword) return {}
@@ -212,13 +166,13 @@ seed().then(() => {
       const homeSeo = getDefaultHomeSeo(ctx.appName)
       await client.execute({
         sql: `INSERT INTO app_pages (id, app, slug, name, pageType, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify([])]
+        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify(DEFAULT_BLOCKS)]
       })
 
       // Insert into app_pages_online
       await client.execute({
         sql: `INSERT INTO app_pages_online (id, app, slug, name, pageType, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify([])]
+        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify(DEFAULT_BLOCKS)]
       })
 
       finalizeSpinner.message('Final setup')
