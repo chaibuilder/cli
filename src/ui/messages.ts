@@ -2,11 +2,6 @@ import pc from 'picocolors'
 import path from 'node:path'
 
 
-export function bannerMessage(): string {
-  return `
-  `
-}
-
 export function introMessage(): string {
   return `Create a ${pc.bold(pc.yellow('chaiBuilder'))} app`
 }
@@ -15,20 +10,26 @@ export function cancelledMessage(): string {
   return 'Cancelled.'
 }
 
-export function finalSuccess(opts: { appDir: string; pm: string }): string {
+export function finalSuccess(opts: { appDir: string; runCmd: string; email?: string }): string {
   const relPath = path.relative(process.cwd(), opts.appDir) || '.'
-  const runCmd = opts.pm === 'npm' ? 'npm run dev' : `${opts.pm} dev`
+  const runCmd = opts.runCmd
+  const adminUrl = pc.blue(pc.underline('http://localhost:3000/admin'))
+  const openStep = opts.email
+    ? `Open ${adminUrl} and log in with ${opts.email}`
+    : `Open ${adminUrl}`
 
   return [
-    `${pc.green('✔')} App successfully created!`,
+    `App successfully created!`,
     '',
     `  Next steps:`,
-    `  ${pc.cyan(`cd ${relPath}`)}`,
-    `  ${pc.cyan(runCmd)}`,
+    `    ${pc.cyan('1.')} cd ${relPath}`,
+    `    ${pc.cyan('2.')} ${runCmd}`,
+    `    ${pc.cyan('3.')} ${openStep}`,
     '',
-    `  Then open ${pc.blue(pc.underline('http://localhost:3000/admin'))} in your browser.`,
-    '',
-    `  ${pc.yellow('Note:')} Please remember to set up your media storage and AI API token.`,
+    `  Optional ${pc.dim('(can be done now or before deploying to production):')}`,
+    `    • Set up media storage`,
+    `    • Add your AI API token`,
+    `    ${pc.dim('→ See docs:')} ${pc.blue(pc.underline('https://chaibuilder.com/docs/setup'))}`,
     '',
     `  ${pc.magenta('Happy building!')} 🚀`,
   ].join('\n')

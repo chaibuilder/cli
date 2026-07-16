@@ -2,8 +2,10 @@ import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
 import { createClient } from '@libsql/client'
 import crypto from 'crypto'
+import pc from 'picocolors'
 
 export const setupAppAndUser: Step = async (ctx, ports) => {
+  ports.log.message(pc.dim('This account lets you log in and manage your site.'))
   const email = await ports.prompts.text({
     message: 'Admin email',
     placeholder: 'admin@example.com',
@@ -46,8 +48,8 @@ export const setupAppAndUser: Step = async (ctx, ports) => {
   }
 
   const message = userExists
-    ? 'User exists. Please enter your password to connect'
-    : 'Please enter a password to create a new admin user'
+    ? 'Password (this account already exists — enter it to continue)'
+    : 'Password'
 
   const password = await ports.prompts.password({
     message,

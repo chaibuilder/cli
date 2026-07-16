@@ -1,6 +1,6 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
-import { execArgs } from '../lib/package-manager.js'
+import { execArgs, viaCorepack } from '../lib/package-manager.js'
 
 export const runMigrations: Step = async (ctx, ports) => {
   const isLocalDb = ctx.databaseUrl === 'file:./local.db'
@@ -9,8 +9,8 @@ export const runMigrations: Step = async (ctx, ports) => {
     await ports.fs.writeFile(ports.fs.join(ctx.appDir, 'local.db'), '')
   }
 
-  const { cmd, args } = execArgs(ctx.packageManager, ['payload', 'migrate'])
-  const spinner = ports.log.spinner()
+  const { cmd, args } = viaCorepack(execArgs(ctx.packageManager, ['payload', 'migrate']), ctx.packageManagerVia)
+  const spinner = ports.log.taskSpinner()
   
   const startMsg = isLocalDb ? 'Creating db and running migration' : 'Migrating db'
   spinner.start(startMsg)

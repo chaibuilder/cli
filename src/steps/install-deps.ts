@@ -1,24 +1,18 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
-import { installArgs } from '../lib/package-manager.js'
-import pc from 'picocolors'
+import { installArgs, viaCorepack } from '../lib/package-manager.js'
 
 export const installDeps: Step = async (ctx, ports) => {
-  const { cmd, args } = installArgs(ctx.packageManager)
-  const spinner = ports.log.spinner()
-  spinner.start('Installing dependencies…')
-  const result = await ports.exec.run(cmd, args, { 
-    cwd: ctx.appDir, 
+  const { cmd, args } = viaCorepack(installArgs(ctx.packageManager), ctx.packageManagerVia)
+  const spinner = ports.log.taskSpinner()
+  spinner.start('Installing dependencies… this may take a minute')
+  const result = await ports.exec.run(cmd, args, {
+    cwd: ctx.appDir,
     stdio: 'pipe',
     onProgress: (data) => {
       const text = data.trim().split('\n')[0]?.trim()
       if (text) {
-        const truncated = text.length > 80 ? text.substring(0, 77) + ' ...' : text
-        spinner.message(
-          'Installing dependencies…\n' +
-          pc.dim('│  ') + pc.dim(pc.italic('This may take some time. Please hold on.')) + '\n' +
-          pc.dim('│  ' + truncated)
-        )
+        spinner.message(`Installing dependencies… ${text}`)
       }
     }
   })

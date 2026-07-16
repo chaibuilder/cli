@@ -1,4 +1,5 @@
 import * as p from '@clack/prompts'
+import pc from 'picocolors'
 
 
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
@@ -132,15 +133,69 @@ function createTemplate(): TemplatePort {
   }
 }
 
+const SPINNER_FRAMES = ['◒', '◐', '◓', '◑']
+
+/**
+ * A single-line task spinner whose completed row is rendered as a packed
+ * `│  ✔ msg` checklist entry (matching clack's gray gutter), instead of
+ * clack's `◇ msg` + blank line. Rows stack tightly with no gaps between them.
+ */
+function createTaskSpinner(opts?: { leadingBlank?: boolean }) {
+  const bar = pc.gray('│')
+  const isTTY = Boolean(process.stdout.isTTY)
+  let timer: ReturnType<typeof setInterval> | null = null
+  let label = ''
+  let frame = 0
+
+  const clearLine = () => process.stdout.write('\r\x1b[K')
+  const draw = () => {
+    clearLine()
+    // Keep the animated line to a single terminal row (label is plain text).
+    const room = (process.stdout.columns || 80) - 6
+    const text = label.length > room ? label.slice(0, Math.max(1, room - 1)) + '…' : label
+    process.stdout.write(`${bar}  ${pc.magenta(SPINNER_FRAMES[frame])}  ${text}`)
+    frame = (frame + 1) % SPINNER_FRAMES.length
+  }
+  const finish = (symbol: string, msg?: string) => {
+    if (msg !== undefined) label = msg
+    if (timer) { clearInterval(timer); timer = null }
+    if (isTTY) { clearLine(); process.stdout.write('\x1b[?25h') }
+    process.stdout.write(`${bar}  ${symbol} ${label}\n`)
+  }
+
+  return {
+    start(msg: string) {
+      label = msg
+      if (opts?.leadingBlank) process.stdout.write(`${bar}\n`)
+      if (isTTY) {
+        process.stdout.write('\x1b[?25l')
+        draw()
+        timer = setInterval(draw, 120)
+      }
+    },
+    message(msg: string) {
+      label = msg
+      if (isTTY && timer) draw()
+    },
+    stop(msg: string) {
+      finish(pc.green('✔'), msg)
+    },
+    error(msg: string) {
+      finish(pc.red('✗'), msg)
+    },
+  }
+}
+
 function createLog(): LoggerPort {
   return {
-    banner: (msg) => process.stdout.write(msg + '\n'),
     intro: (msg) => p.intro(msg),
     outro: (msg) => p.outro(msg),
     info: (msg) => p.log.info(msg),
     success: (msg) => p.log.success(msg),
     warn: (msg) => p.log.warn(msg),
     error: (msg) => p.log.error(msg),
+    message: (msg) => p.log.message(msg),
+    note: (msg) => process.stdout.write(`${pc.gray('│')}  ${msg}\n`),
     spinner: () => {
       const s = p.spinner()
       return {
@@ -150,6 +205,7 @@ function createLog(): LoggerPort {
         message: (msg) => s.message(msg),
       }
     },
+    taskSpinner: (opts) => createTaskSpinner(opts),
   }
 }
 
