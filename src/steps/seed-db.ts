@@ -79,10 +79,15 @@ seed().then(() => {
     const { cmd, args } = await import('../lib/package-manager.js').then(m =>
       m.viaCorepack(m.execArgs(ctx.packageManager, ['tsx', 'seed-temp.ts']), ctx.packageManagerVia))
     
-    const result = await ports.exec.run(cmd, args, { 
+    const nodeOptions = [process.env.NODE_OPTIONS, '--conditions=react-server']
+      .filter(Boolean)
+      .join(' ')
+
+    const result = await ports.exec.run(cmd, args, {
       cwd: ctx.appDir,
       env: {
         ...process.env,
+        NODE_OPTIONS: nodeOptions,
         ADMIN_EMAIL: ctx.adminEmail,
         ADMIN_PASSWORD: ctx.adminPassword,
         APP_NAME: ctx.appName,
