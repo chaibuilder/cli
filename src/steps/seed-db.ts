@@ -17,11 +17,8 @@ export const seedDb: Step = async (ctx, ports) => {
     configImportPath = './payload.config.ts'
   }
 
-  const resultPath = ports.fs.join(ctx.appDir, 'seed-result.json')
-
   const scriptContent = `
 import 'dotenv/config'
-import { writeFileSync } from 'node:fs'
 import { getPayload } from 'payload'
 import config from '${configImportPath}'
 
@@ -60,9 +57,9 @@ async function seed() {
     })
     userId = user.id
   }
-  const resultPath = process.env.SEED_RESULT_PATH
-  if (!resultPath) throw new Error('SEED_RESULT_PATH not set')
-  writeFileSync(resultPath, JSON.stringify({ userId }))
+  console.log('---SEED_RESULT---')
+  console.log(JSON.stringify({ userId }))
+  console.log('---END_SEED_RESULT---')
 }
 
 seed().then(() => {
@@ -76,16 +73,12 @@ seed().then(() => {
   const tempScriptPath = ports.fs.join(ctx.appDir, 'seed-temp.ts')
   await ports.fs.writeFile(tempScriptPath, scriptContent)
 
-  // Clear any stale result file from a prior run so exists() is meaningful.
-  await ports.fs.rm(resultPath, { force: true })
-
   let userId: number | string | undefined = undefined
 
   try {
-    const { cmd, args } = await import('../lib/package-manager.js').then(m =>
-      m.viaCorepack(m.execArgs(ctx.packageManager, ['payload', 'run', 'seed-temp.ts']), ctx.packageManagerVia))
-
-    const result = await ports.exec.run(cmd, args, {
+    const { cmd, args } = await import('../lib/package-manager.js').then(m => m.execArgs(ctx.packageManager, ['tsx', 'seed-temp.ts']))
+    
+    const result = await ports.exec.run(cmd, args, { 
       cwd: ctx.appDir,
       env: {
         ...process.env,
@@ -93,7 +86,6 @@ seed().then(() => {
         ADMIN_PASSWORD: ctx.adminPassword,
         APP_NAME: ctx.appName,
         PAYLOAD_API_TOKEN: ctx.payloadToken || '',
-        SEED_RESULT_PATH: resultPath,
       }
     })
 
@@ -101,13 +93,12 @@ seed().then(() => {
       throw new Error(result.stderr || result.stdout)
     }
 
-    if (!await ports.fs.exists(resultPath)) {
-      const detail = (result.stderr || result.stdout || '').trim()
-      throw new Error('Failed to extract user ID from payload script' + (detail ? `\n${detail}` : ''))
-    }
-    const parsed = JSON.parse(await ports.fs.readFile(resultPath))
-    userId = parsed.userId
-    if (userId === undefined || userId === null) {
+    const output = result.stdout || ''
+    const match = output.match(/---SEED_RESULT---\n(.*)\n---END_SEED_RESULT---/)
+    if (match && match[1]) {
+      const parsed = JSON.parse(match[1])
+      userId = parsed.userId
+    } else {
       throw new Error('Failed to extract user ID from payload script')
     }
   } catch (err: any) {
@@ -115,8 +106,7 @@ seed().then(() => {
     throw new CliError(String(err.message))
   } finally {
     try {
-      await ports.fs.rm(tempScriptPath, { force: true })
-      await ports.fs.rm(resultPath, { force: true })
+      await ports.fs.writeFile(tempScriptPath, '')
     } catch(e) {}
   }
 
