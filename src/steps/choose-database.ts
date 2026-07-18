@@ -6,6 +6,9 @@ import { createClient } from '@libsql/client'
 const LOCAL_DB_URL = 'file:./local.db'
 
 export const chooseDatabase: Step = async (ctx, ports) => {
+  // Postgres is fully configured in the database-type step; nothing to do here.
+  if (ctx.dbChoice === 'postgres') return {}
+
   const mode = await ports.prompts.select({
     message: 'SQLite database',
     options: [

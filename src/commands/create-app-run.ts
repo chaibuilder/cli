@@ -4,6 +4,7 @@ import type { Step, WizardState } from '../core/context.js'
 import { runSteps } from '../core/run-steps.js'
 import { checkUpdate } from '../steps/check-update.js'
 import { chooseDatabase } from '../steps/choose-database.js'
+import { chooseDatabaseType } from '../steps/choose-database-type.js'
 import { detectPm } from '../steps/detect-package-manager.js'
 import { downloadTemplate } from '../steps/download-template.js'
 import { installDeps } from '../steps/install-deps.js'
@@ -25,6 +26,7 @@ export const createAppSteps = [
   checkUpdate,
   promptAppName,
   phaseHeader('[1/3] Database setup'),
+  chooseDatabaseType,
   chooseDatabase,
   downloadTemplate,
   detectPm,

@@ -57,6 +57,15 @@ describe('chooseDatabase', () => {
     await expect(chooseDatabase(base, ports)).rejects.toBeInstanceOf(Error)
   })
 
+  it('is a no-op when postgres was already chosen', async () => {
+    const ports = createFakePorts({ prompts: createScriptedPrompts([]) })
+    const patch = await chooseDatabase(
+      { ...base, dbChoice: 'postgres', databaseUrl: 'postgres://u:p@h:5432/db' },
+      ports,
+    )
+    expect(patch).toEqual({})
+  })
+
   it('throws on cancel', async () => {
     const ports = createFakePorts({ prompts: createScriptedPrompts(['CANCEL']) })
     await expect(chooseDatabase(base, ports)).rejects.toBeInstanceOf(CliError)

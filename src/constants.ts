@@ -1,5 +1,26 @@
+import type { DbChoice } from './core/context.js'
+
+export const TEMPLATE_REPO = 'github:chaibuilder/chaibuilder-app'
+
+/** Template branch to pull for each database type. */
+export const TEMPLATE_BRANCHES: Record<DbChoice, string> = {
+  sqlite: 'main',
+  postgres: 'postgres',
+}
+
 export const TEMPLATE_SOURCE =
-  process.env.CHAIBUILDER_TEMPLATE ?? 'github:chaibuilder/chaibuilder-app#main'
+  process.env.CHAIBUILDER_TEMPLATE ?? `${TEMPLATE_REPO}#${TEMPLATE_BRANCHES.sqlite}`
+
+/**
+ * Resolve the template source for the chosen database. Postgres pulls the
+ * `postgres` branch; SQLite pulls `main`. A `CHAIBUILDER_TEMPLATE` env override
+ * (used in tests / local dev) always wins.
+ */
+export function templateSource(dbChoice: DbChoice): string {
+  if (process.env.CHAIBUILDER_TEMPLATE) return process.env.CHAIBUILDER_TEMPLATE
+  return `${TEMPLATE_REPO}#${TEMPLATE_BRANCHES[dbChoice]}`
+}
+
 export const DEFAULT_APP_NAME = 'my-chai-app'
 export const JSON_PROTOCOL_PREFIX = 'CHAI_JSON:'
 export const REQUIRED_ENV_VARS = [
