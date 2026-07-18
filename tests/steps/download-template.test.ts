@@ -13,12 +13,20 @@ const ctx: WizardState = {
 }
 
 describe('downloadTemplate', () => {
-  it('happy path', async () => {
+  it('happy path pulls the main branch for sqlite', async () => {
     const template = createFakeTemplate()
     const ports = createFakePorts({ template })
     await downloadTemplate(ctx, ports)
     expect(template.downloads).toHaveLength(1)
     expect(template.downloads[0]?.dest).toBe(ctx.appDir)
+    expect(template.downloads[0]?.source).toBe('github:chaibuilder/chaibuilder-app#main')
+  })
+
+  it('pulls the postgres branch for postgres', async () => {
+    const template = createFakeTemplate()
+    const ports = createFakePorts({ template })
+    await downloadTemplate({ ...ctx, dbChoice: 'postgres' }, ports)
+    expect(template.downloads[0]?.source).toBe('github:chaibuilder/chaibuilder-app#postgres')
   })
 
   it('failure wraps CliError', async () => {

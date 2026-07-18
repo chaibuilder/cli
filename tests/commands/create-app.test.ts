@@ -52,7 +52,7 @@ describe('runCreateApp', () => {
       fs,
       template,
       exec: seededExec(fs),
-      prompts: createScriptedPrompts(['my-app', 'local', 'admin@example.com', 'password123']),
+      prompts: createScriptedPrompts(['my-app', 'sqlite', 'local', 'admin@example.com', 'password123']),
       randomBytes: fixedRandomBytes(0x22),
       log: createFakeLogger(),
     })
@@ -77,6 +77,7 @@ describe('runCreateApp', () => {
       exec: seededExec(fs),
       prompts: createScriptedPrompts([
         'remote-app',
+        'sqlite',
         'remote',
         'libsql://my-db.turso.io',
         'tok_abc',
@@ -89,6 +90,35 @@ describe('runCreateApp', () => {
     const env = parseEnv(await fs.readFile(`${state.appDir}/.env`))
     expect(env.DATABASE_URL).toBe('libsql://my-db.turso.io')
     expect(env.DATABASE_AUTH_TOKEN).toBe('tok_abc')
+  })
+
+  it('postgres writes connection url and pulls the postgres template', async () => {
+    const fs = createFakeFs('/work')
+    const template = createFakeTemplate()
+    template.download = async (source, dest) => {
+      template.downloads.push({ source, dest })
+      await seedTemplateFiles(fs, dest)
+    }
+    const ports = createFakePorts({
+      fs,
+      template,
+      exec: seededExec(fs),
+      prompts: createScriptedPrompts([
+        'pg-app',
+        'postgres',
+        'postgres://user:pass@db.example.com:5432/mydb',
+        'admin@example.com',
+        'password123',
+      ]),
+    })
+
+    const state = await runCreateApp(ports, { userAgent: 'pnpm/9' })
+    expect(state.dbChoice).toBe('postgres')
+    expect(template.downloads[0]?.source).toBe('github:chaibuilder/chaibuilder-app#postgres')
+    const env = parseEnv(await fs.readFile(`${state.appDir}/.env`))
+    expect(env.DATABASE_URL).toBe('postgres://user:pass@db.example.com:5432/mydb')
+    expect(env.DATABASE_AUTH_TOKEN).toBeUndefined()
+    expect(env.PAYLOAD_SECRET).toBeTruthy()
   })
 
   it('migrate failure', async () => {
@@ -106,7 +136,7 @@ describe('runCreateApp', () => {
       fs,
       template,
       exec,
-      prompts: createScriptedPrompts(['fail-app', 'local', 'admin@example.com', 'password123']),
+      prompts: createScriptedPrompts(['fail-app', 'sqlite', 'local', 'admin@example.com', 'password123']),
     })
 
     await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)

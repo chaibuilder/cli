@@ -1,4 +1,4 @@
-export type DbChoice = 'sqlite'
+export type DbChoice = 'sqlite' | 'postgres'
 export type PackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun'
 
 export type WizardState = {
