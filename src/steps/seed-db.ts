@@ -180,8 +180,8 @@ seed().then(() => {
       finalizeSpinner.error('Failed to configure database tables')
       throw new CliError('SQL Error: ' + String(err.message))
     } finally {
-      // Release the connection so the finalize step can switch the local
-      // file out of WAL mode (that requires exclusive access).
+      // Release the connection so the finalize step can checkpoint the WAL
+      // into the main file with no other handle holding it open.
       try {
         client?.close?.()
       } catch {}

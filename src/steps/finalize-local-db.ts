@@ -26,7 +26,7 @@ export const finalizeLocalDb: Step = async (ctx, ports) => {
   const spinner = ports.log.spinner()
   spinner.start('Making database Turso-compatible')
 
-  let checkpointBusy = false
+  let checkpointComplete = false
   try {
     const client = createClient({ url: `file:${dbPath}` })
     try {
@@ -35,7 +35,14 @@ export const finalizeLocalDb: Step = async (ctx, ports) => {
       // Fold every committed frame into the main file and truncate the WAL, so
       // uploading local.db on its own carries all the data.
       const res = await client.execute('PRAGMA wal_checkpoint(TRUNCATE)')
-      checkpointBusy = Number(res.rows?.[0]?.busy ?? 0) !== 0
+      // wal_checkpoint returns { busy, log, checkpointed }. The WAL is only
+      // fully drained into the main file when nothing blocked the checkpoint
+      // (busy === 0) and every frame was written back (checkpointed === log).
+      const row = res.rows?.[0]
+      const busy = Number(row?.busy ?? 0)
+      const log = Number(row?.log ?? 0)
+      const checkpointed = Number(row?.checkpointed ?? 0)
+      checkpointComplete = busy === 0 && checkpointed === log
     } finally {
       try {
         client.close?.()
@@ -51,8 +58,8 @@ export const finalizeLocalDb: Step = async (ctx, ports) => {
     return {}
   }
 
-  if (checkpointBusy) {
-    // A stray reader blocked a full checkpoint — some rows may still sit in the
+  if (!checkpointComplete) {
+    // The checkpoint didn't fully drain the WAL — some rows may still sit in the
     // WAL sidecar. Leave the sidecars in place so no data is lost, and warn.
     spinner.error('Could not fully finalize local database')
     ports.log.warn(

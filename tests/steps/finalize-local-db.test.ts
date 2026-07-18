@@ -5,8 +5,15 @@ import { createFakeFs, createFakePorts } from '../fakes.js'
 
 const executed: string[] = []
 let closed = 0
-let checkpointBusy = 0
+let checkpoint = { busy: 0, log: 0, checkpointed: 0 }
 let throwMessage = ''
+
+function resetMock() {
+  executed.length = 0
+  closed = 0
+  checkpoint = { busy: 0, log: 0, checkpointed: 0 }
+  throwMessage = ''
+}
 
 vi.mock('@libsql/client', () => ({
   createClient: () => ({
@@ -14,7 +21,7 @@ vi.mock('@libsql/client', () => ({
       executed.push(sql)
       if (throwMessage) throw new Error(throwMessage)
       if (sql.includes('wal_checkpoint')) {
-        return { rows: [{ busy: checkpointBusy, log: 0, checkpointed: 0 }] }
+        return { rows: [{ ...checkpoint }] }
       }
       return { rows: [{ journal_mode: 'wal' }] }
     },
@@ -34,10 +41,8 @@ const baseCtx: WizardState = {
 
 describe('finalizeLocalDb', () => {
   it('switches the local db to WAL mode and removes sidecars', async () => {
-    executed.length = 0
-    closed = 0
-    checkpointBusy = 0
-    throwMessage = ''
+    resetMock()
+    checkpoint = { busy: 0, log: 12, checkpointed: 12 }
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/app/local.db', 'data')
     await fs.writeFile('/work/app/local.db-wal', 'wal')
@@ -54,9 +59,7 @@ describe('finalizeLocalDb', () => {
   })
 
   it('resolves a file: url without a ./ prefix', async () => {
-    executed.length = 0
-    checkpointBusy = 0
-    throwMessage = ''
+    resetMock()
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/app/local.db', 'data')
     const ports = createFakePorts({ fs })
@@ -68,9 +71,8 @@ describe('finalizeLocalDb', () => {
   })
 
   it('keeps sidecars and warns when the checkpoint is busy', async () => {
-    executed.length = 0
-    checkpointBusy = 1
-    throwMessage = ''
+    resetMock()
+    checkpoint = { busy: 1, log: 0, checkpointed: 0 }
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/app/local.db', 'data')
     await fs.writeFile('/work/app/local.db-wal', 'wal')
@@ -83,9 +85,26 @@ describe('finalizeLocalDb', () => {
     expect(ports.log.messages.some((m) => m.level === 'warn')).toBe(true)
   })
 
+  it('keeps sidecars and warns on a partial checkpoint (checkpointed !== log)', async () => {
+    resetMock()
+    // Not busy, but only 3 of 5 WAL frames made it into the main file.
+    checkpoint = { busy: 0, log: 5, checkpointed: 3 }
+    const fs = createFakeFs('/work')
+    await fs.writeFile('/work/app/local.db', 'data')
+    await fs.writeFile('/work/app/local.db-wal', 'wal')
+    await fs.writeFile('/work/app/local.db-shm', 'shm')
+    const ports = createFakePorts({ fs })
+
+    await finalizeLocalDb(baseCtx, ports)
+
+    // Sidecars must be preserved — deleting them would drop the 2 un-flushed frames.
+    expect(await fs.exists('/work/app/local.db-wal')).toBe(true)
+    expect(await fs.exists('/work/app/local.db-shm')).toBe(true)
+    expect(ports.log.messages.some((m) => m.level === 'warn')).toBe(true)
+  })
+
   it('warns and stays non-fatal when the db cannot be opened', async () => {
-    executed.length = 0
-    checkpointBusy = 0
+    resetMock()
     throwMessage = 'unable to open database file'
     const fs = createFakeFs('/work')
     await fs.writeFile('/work/app/local.db', 'data')
@@ -101,9 +120,7 @@ describe('finalizeLocalDb', () => {
   })
 
   it('is a no-op for remote databases', async () => {
-    executed.length = 0
-    checkpointBusy = 0
-    throwMessage = ''
+    resetMock()
     const fs = createFakeFs('/work')
     const ports = createFakePorts({ fs })
 
@@ -117,9 +134,7 @@ describe('finalizeLocalDb', () => {
   })
 
   it('is a no-op when the local db file is missing', async () => {
-    executed.length = 0
-    checkpointBusy = 0
-    throwMessage = ''
+    resetMock()
     const fs = createFakeFs('/work')
     const ports = createFakePorts({ fs })
 
