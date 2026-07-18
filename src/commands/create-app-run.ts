@@ -6,6 +6,7 @@ import { checkUpdate } from '../steps/check-update.js'
 import { chooseDatabase } from '../steps/choose-database.js'
 import { detectPm } from '../steps/detect-package-manager.js'
 import { downloadTemplate } from '../steps/download-template.js'
+import { finalizeLocalDb } from '../steps/finalize-local-db.js'
 import { installDeps } from '../steps/install-deps.js'
 import { outro } from '../steps/outro.js'
 import { promptAppName } from '../steps/prompt-app-name.js'
@@ -34,6 +35,7 @@ export const createAppSteps = [
   phaseHeader('[2/3] Create admin user'),
   setupAppAndUser,
   seedDb,
+  finalizeLocalDb,
   outro,
 ]
 

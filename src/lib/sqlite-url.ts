@@ -4,6 +4,20 @@ export function dequoteUrl(url: string): string {
 }
 
 /**
+ * Resolve the absolute filesystem path of a local `file:` SQLite database.
+ * Returns undefined for remote (libsql://, https://, …) URLs.
+ */
+export function localDbPath(
+  appDir: string,
+  databaseUrl: string,
+  join: (...parts: string[]) => string,
+): string | undefined {
+  if (!databaseUrl.startsWith('file:')) return undefined
+  const rel = databaseUrl.replace(/^file:/, '').replace(/^\.\//, '')
+  return join(appDir, rel)
+}
+
+/**
  * Loose shape check for a remote SQLite (libSQL/Turso) URL.
  * Accepts libsql://, https://, http://, wss://, ws:// and file: URLs.
  */
