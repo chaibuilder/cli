@@ -39,11 +39,21 @@ export const createAppSteps = [
   outro,
 ]
 
+/** Sanitized run summary — never includes URLs, tokens, emails, or the app name. */
+function runSummary(state: WizardState): Record<string, unknown> {
+  return {
+    db: state.databaseUrl.startsWith('file:') ? 'local' : 'remote',
+    packageManager: state.packageManager,
+    packageManagerVia: state.packageManagerVia,
+  }
+}
+
 export async function runCreateApp(
   ports: Ports,
   initial?: Partial<WizardState>,
 ): Promise<WizardState> {
   ports.log.intro(introMessage())
+  ports.telemetry.capture('cli_started')
   const state: WizardState = {
     appName: '',
     appDir: '',
@@ -53,5 +63,8 @@ export async function runCreateApp(
     cwd: ports.fs.cwd(),
     ...initial,
   }
-  return runSteps(createAppSteps, state, ports)
+  const final = await runSteps(createAppSteps, state, ports)
+  ports.telemetry.capture('cli_completed', runSummary(final))
+  await ports.telemetry.flush()
+  return final
 }

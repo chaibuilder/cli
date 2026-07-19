@@ -63,6 +63,19 @@ describe('runCreateApp', () => {
     expect(env.DATABASE_URL).toBe('file:./local.db')
     expect(env.DATABASE_AUTH_TOKEN).toBeUndefined()
     expect(env.PAYLOAD_SECRET).toBeTruthy()
+
+    // telemetry lifecycle: started → per-step → completed, flushed, no secrets
+    const names = ports.telemetry.events.map((e) => e.event)
+    expect(names[0]).toBe('cli_started')
+    expect(names).toContain('cli_step')
+    expect(names.at(-1)).toBe('cli_completed')
+    const completed = ports.telemetry.events.find((e) => e.event === 'cli_completed')!
+    expect(completed.properties).toMatchObject({ db: 'local', packageManager: 'pnpm' })
+    const step = ports.telemetry.events.find((e) => e.event === 'cli_step')!
+    expect(step.properties.step).toBeTruthy()
+    expect(typeof step.properties.duration_ms).toBe('number')
+    expect(ports.telemetry.flushed).toBeGreaterThan(0)
+    expect(JSON.stringify(ports.telemetry.events)).not.toMatch(/my-app|admin@example|password123/)
   })
 
   it('remote sqlite writes url + auth token', async () => {
@@ -110,5 +123,14 @@ describe('runCreateApp', () => {
     })
 
     await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)
+
+    // telemetry records the failing step + a sanitized error, then flushes
+    const failed = ports.telemetry.events.find((e) => e.event === 'cli_failed')
+    expect(failed).toBeTruthy()
+    expect(failed!.properties.failed_step).toBe('runMigrations')
+    // error_type only — never the message (which can hold paths/urls/tokens)
+    expect(failed!.properties.error_type).toBe('CliError')
+    expect(failed!.properties).not.toHaveProperty('error')
+    expect(ports.telemetry.flushed).toBeGreaterThan(0)
   })
 })
