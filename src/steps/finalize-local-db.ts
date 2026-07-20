@@ -21,7 +21,6 @@ import { localDbPath } from '../lib/sqlite-url.js'
 export const finalizeLocalDb: Step = async (ctx, ports) => {
   const dbPath = localDbPath(ctx.appDir, ctx.databaseUrl, ports.fs.join)
   if (!dbPath) return {}
-  if (!(await ports.fs.exists(dbPath))) return {}
 
   const spinner = ports.log.spinner()
   spinner.start('Making database Turso-compatible')
