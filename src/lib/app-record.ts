@@ -8,7 +8,7 @@ export type LibsqlClient = ReturnType<typeof createClient>
 
 export type DbConfig = { databaseUrl: string; databaseAuthToken?: string }
 
-/** Open a libSQL client, resolving a local `file:` URL to an absolute path under appDir. */
+/** Open a libSQL client; a relative `file:` URL is resolved against appDir. */
 export function openDb(fs: FsPort, appDir: string, cfg: DbConfig): LibsqlClient {
   const localPath = localDbPath(appDir, cfg.databaseUrl, fs.join)
   const url = localPath ? `file:${localPath}` : cfg.databaseUrl

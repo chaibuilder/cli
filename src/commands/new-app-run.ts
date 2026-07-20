@@ -76,18 +76,20 @@ export async function runNewApp(ports: Ports): Promise<void> {
 
     const spinner = ports.log.spinner()
     spinner.start('Creating app')
-    const client = openDb(ports.fs, appDir, dbCfg)
     let appId: string
+    let client: ReturnType<typeof openDb> | undefined
     try {
+      client = openDb(ports.fs, appDir, dbCfg)
+      const db = client
       appId = await trackStep(ports.telemetry, 'new', 'create_app', async () =>
-        (await createAppRecord(client, { appName, userId })).appId,
+        (await createAppRecord(db, { appName, userId })).appId,
       )
     } catch (err: any) {
       spinner.error('Failed to create app')
       throw new CliError('Could not create the app: ' + String(err?.message ?? err))
     } finally {
       try {
-        client.close?.()
+        client?.close?.()
       } catch {}
     }
     await ports.fs.writeFile(envPath, upsertEnv(await ports.fs.readFile(envPath), { CHAIBUILDER_APP_KEY: appId }))
@@ -109,14 +111,15 @@ async function lookupUser(
   dbCfg: { databaseUrl: string; databaseAuthToken?: string },
   email: string,
 ): Promise<string | null> {
-  const client = openDb(ports.fs, appDir, dbCfg)
+  let client: ReturnType<typeof openDb> | undefined
   try {
+    client = openDb(ports.fs, appDir, dbCfg)
     return await findUserIdByEmail(client, email)
   } catch (err: any) {
     throw new CliError('Could not read users from the database: ' + String(err?.message ?? err))
   } finally {
     try {
-      client.close?.()
+      client?.close?.()
     } catch {}
   }
 }
@@ -131,11 +134,12 @@ async function createUser(ports: Ports, appDir: string, email: string, password:
     spinner.error('Failed to create user')
     throw new CliError(res.error || 'Could not create the user.')
   }
-  const userId = String((res.data as { userId?: unknown })?.userId ?? '')
+  const data = res.data as { userId?: unknown; created?: unknown }
+  const userId = String(data?.userId ?? '')
   if (!userId) {
     spinner.error('Failed to create user')
-    throw new CliError('User created but no id was returned.')
+    throw new CliError('Could not resolve the user.')
   }
-  spinner.stop('User created')
+  spinner.stop(data?.created === false ? 'Using the existing user' : 'User created')
   return userId
 }

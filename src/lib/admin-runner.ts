@@ -75,7 +75,7 @@ async function main() {
     })
     const u = existing.docs[0]
     if (u) {
-      print({ ok: true, data: { userId: String(u.id), email, created: false } })
+      print({ ok: true, data: { userId: String(u.id), created: false } })
       return
     }
     const created = await payload.create({
@@ -83,7 +83,7 @@ async function main() {
       data: { email, password },
       overrideAccess: true,
     })
-    print({ ok: true, data: { userId: String(created.id), email, created: true } })
+    print({ ok: true, data: { userId: String(created.id), created: true } })
     return
   }
 
