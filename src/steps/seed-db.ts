@@ -1,11 +1,8 @@
 import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
-import { createClient } from '@libsql/client'
-import { randomUUID } from 'node:crypto'
-import { localDbPath } from '../lib/sqlite-url.js'
 import { upsertEnv } from '../lib/env-file.js'
 import pc from 'picocolors'
-import { DEFAULT_APP_THEME, DEFAULT_BLOCKS, getDefaultHomeSeo } from '../constants.js'
+import { createAppRecord, openDb, type LibsqlClient } from '../lib/app-record.js'
 
 export const seedDb: Step = async (ctx, ports) => {
   if (!ctx.adminEmail || !ctx.adminPassword) return {}
@@ -119,61 +116,20 @@ seed().then(() => {
   finalizeSpinner.start('Setting up your app')
 
   if (userId) {
-    let url = ctx.databaseUrl
-    const localPath = localDbPath(ctx.appDir, ctx.databaseUrl, ports.fs.join)
-    if (localPath) {
-      url = `file:${localPath}`
-    }
-
-    let client: ReturnType<typeof createClient> | undefined
+    let client: LibsqlClient | undefined
     try {
-      client = createClient({ url, authToken: ctx.databaseAuthToken })
-
       finalizeSpinner.message('Creating your app')
-      // Insert into apps
-      const newAppId = randomUUID()
-      const appsResult = await client.execute({
-        sql: `INSERT INTO apps (id, name, user, theme, fallbackLang) VALUES (?, ?, ?, ?, ?) RETURNING id`,
-        args: [newAppId, ctx.appName, userId, JSON.stringify(DEFAULT_APP_THEME), 'en']
+      client = openDb(ports.fs, ctx.appDir, {
+        databaseUrl: ctx.databaseUrl,
+        databaseAuthToken: ctx.databaseAuthToken,
       })
-      const appId = appsResult.rows[0]?.id as string;
-      if (!appId) {
-        throw new Error('Failed to retrieve appId after insert');
-      }
+      const { appId } = await createAppRecord(client, { appName: ctx.appName, userId: String(userId) })
 
       const envPath = ports.fs.join(ctx.appDir, '.env')
       if (await ports.fs.exists(envPath)) {
         const envContent = await ports.fs.readFile(envPath)
         await ports.fs.writeFile(envPath, upsertEnv(envContent, { CHAIBUILDER_APP_KEY: appId }))
       }
-
-      // Insert into apps_online
-      await client.execute({
-        sql: `INSERT INTO apps_online (id, name, user, theme, fallbackLang) VALUES (?, ?, ?, ?, ?)`,
-        args: [appId, ctx.appName, userId, JSON.stringify(DEFAULT_APP_THEME), 'en']
-      })
-
-      // Insert into app_users
-      const appUserId = randomUUID()
-      await client.execute({
-        sql: `INSERT INTO app_users (id, user, app, role, permissions) VALUES (?, ?, ?, ?, ?)`,
-        args: [appUserId, userId, appId, 'admin', JSON.stringify(["*"])]
-      })
-
-      finalizeSpinner.message('Adding home page')
-      // Insert into app_pages
-      const pageId = randomUUID()
-      const homeSeo = getDefaultHomeSeo(ctx.appName)
-      await client.execute({
-        sql: `INSERT INTO app_pages (id, app, slug, name, pageType, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify(DEFAULT_BLOCKS)]
-      })
-
-      // Insert into app_pages_online
-      await client.execute({
-        sql: `INSERT INTO app_pages_online (id, app, slug, name, pageType, seo, blocks) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [pageId, appId, '/', 'Home', 'page', JSON.stringify(homeSeo), JSON.stringify(DEFAULT_BLOCKS)]
-      })
 
       finalizeSpinner.message('Final setup')
     } catch (err: any) {

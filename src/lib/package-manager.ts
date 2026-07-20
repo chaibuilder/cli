@@ -112,6 +112,28 @@ export function execArgs(
   }
 }
 
+/**
+ * Pick the package manager for an already-scaffolded app directory (for commands
+ * like `new`/`switch` that run outside the create wizard). Honors the lockfile,
+ * falling back to any installed manager. Returns the manager to run tsx/scripts with.
+ */
+export async function resolvePackageManagerForDir(
+  fs: { exists(p: string): Promise<boolean>; join(...parts: string[]): string },
+  appDir: string,
+  userAgent?: string,
+): Promise<PackageManager> {
+  const lockfiles = {
+    pnpm: await fs.exists(fs.join(appDir, 'pnpm-lock.yaml')),
+    npm: await fs.exists(fs.join(appDir, 'package-lock.json')),
+    yarn: await fs.exists(fs.join(appDir, 'yarn.lock')),
+    bun: await fs.exists(fs.join(appDir, 'bun.lockb')),
+  }
+  const detected = detectPackageManager(userAgent, lockfiles)
+  const installed = getInstalledNodeManagers()
+  if (installed.includes(detected)) return detected
+  return installed.includes('npm') ? 'npm' : (installed[0] ?? detected)
+}
+
 export function runScriptArgs(
   pm: PackageManager,
   script: string,
