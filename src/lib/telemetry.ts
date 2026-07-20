@@ -101,22 +101,27 @@ export function redact(s: string): string {
     .replace(/\b[A-Za-z0-9_-]{24,}\b/g, '<token>')
 }
 
-/** POST one event; swallows every error so telemetry can never crash the CLI. */
+/** POST one event; never throws, and always settles within SEND_TIMEOUT_MS. */
 async function send(doFetch: typeof fetch, endpoint: string, body: string): Promise<void> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS)
-  timer.unref?.()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort()
+      resolve()
+    }, SEND_TIMEOUT_MS)
+    timer.unref?.()
+  })
+  const attempt = doFetch(endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body,
+    signal: controller.signal,
+  }).then(() => undefined, () => undefined)
   try {
-    await doFetch(endpoint, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-      signal: controller.signal,
-    })
-  } catch {
-    // best-effort — never throw
+    await Promise.race([attempt, timeout])
   } finally {
-    clearTimeout(timer)
+    if (timer) clearTimeout(timer)
   }
 }
 

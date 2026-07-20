@@ -10,7 +10,8 @@ describe('showTelemetryNoticeOnce', () => {
     delete process.env.CHAIBUILDER_TELEMETRY_DISABLED
   })
   afterEach(() => {
-    process.env = { ...saved }
+    for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]
+    Object.assign(process.env, saved)
   })
 
   it('shows the notice on first run and writes a marker', async () => {
