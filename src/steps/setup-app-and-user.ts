@@ -3,6 +3,7 @@ import { CliError } from '../core/errors.js'
 import { createClient } from '@libsql/client'
 import crypto from 'crypto'
 import pc from 'picocolors'
+import { localDbPath } from '../lib/sqlite-url.js'
 
 export const setupAppAndUser: Step = async (ctx, ports) => {
   ports.log.message(pc.dim('This account lets you log in and manage your site.'))
@@ -19,22 +20,22 @@ export const setupAppAndUser: Step = async (ctx, ports) => {
   if (ports.prompts.isCancel(email)) throw new CliError('Cancelled')
 
   let userExists = false
-  const isLocalDb = ctx.databaseUrl.startsWith('file:')
-  
+
   let url = ctx.databaseUrl
-  if (isLocalDb) {
-    const dbPath = ports.fs.join(ctx.appDir, ctx.databaseUrl.replace('file:', '').replace('./', ''))
-    url = `file:${dbPath}`
+  const localPath = localDbPath(ctx.appDir, ctx.databaseUrl, ports.fs.join)
+  if (localPath) {
+    url = `file:${localPath}`
     // Since migrations ran, the db file should exist, but check just in case
-    if (!await ports.fs.exists(dbPath)) {
+    if (!await ports.fs.exists(localPath)) {
       url = '' // skip checking
     }
   }
 
   if (url) {
+    let client: ReturnType<typeof createClient> | undefined
     try {
-      const client = createClient({ url, authToken: ctx.databaseAuthToken })
-      
+      client = createClient({ url, authToken: ctx.databaseAuthToken })
+
       const user = await client.execute({
         sql: `SELECT id FROM users WHERE email = ?`,
         args: [String(email)]
@@ -44,6 +45,11 @@ export const setupAppAndUser: Step = async (ctx, ports) => {
       }
     } catch (err) {
       // ignore connection or query errors for this pre-check
+    } finally {
+      // Don't leave a WAL-holding handle open on the local file.
+      try {
+        client?.close?.()
+      } catch {}
     }
   }
 

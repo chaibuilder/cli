@@ -2,6 +2,7 @@ import type { Step } from '../core/context.js'
 import { CliError } from '../core/errors.js'
 import { createClient } from '@libsql/client'
 import { randomUUID } from 'node:crypto'
+import { localDbPath } from '../lib/sqlite-url.js'
 import { upsertEnv } from '../lib/env-file.js'
 import pc from 'picocolors'
 import { DEFAULT_APP_THEME, DEFAULT_BLOCKS, getDefaultHomeSeo } from '../constants.js'
@@ -119,14 +120,14 @@ seed().then(() => {
 
   if (userId) {
     let url = ctx.databaseUrl
-    const isLocalDb = ctx.databaseUrl.startsWith('file:')
-    if (isLocalDb) {
-      const dbPath = ports.fs.join(ctx.appDir, ctx.databaseUrl.replace('file:', '').replace('./', ''))
-      url = `file:${dbPath}`
+    const localPath = localDbPath(ctx.appDir, ctx.databaseUrl, ports.fs.join)
+    if (localPath) {
+      url = `file:${localPath}`
     }
 
+    let client: ReturnType<typeof createClient> | undefined
     try {
-      const client = createClient({ url, authToken: ctx.databaseAuthToken })
+      client = createClient({ url, authToken: ctx.databaseAuthToken })
 
       finalizeSpinner.message('Creating your app')
       // Insert into apps
@@ -178,6 +179,12 @@ seed().then(() => {
     } catch (err: any) {
       finalizeSpinner.error('Failed to configure database tables')
       throw new CliError('SQL Error: ' + String(err.message))
+    } finally {
+      // Release the connection so the finalize step can checkpoint the WAL
+      // into the main file with no other handle holding it open.
+      try {
+        client?.close?.()
+      } catch {}
     }
   }
 
