@@ -48,7 +48,7 @@ describe('setupAppAndUser', () => {
     // The pre-check connection must be released so finalize can reopen the file.
     expect(closed).toBe(1)
     // Resolves the file: url to an absolute path under the app dir.
-    expect(clientUrls[0]).toContain('/work/app/local.db')
+    expect(clientUrls[0]?.replace(/\\/g, '/')).toContain('/work/app/local.db')
   })
 
   it('skips the local pre-check when the db file is missing', async () => {
