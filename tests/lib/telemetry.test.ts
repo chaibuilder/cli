@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTelemetry, telemetryDisabled } from '../../src/lib/telemetry.js'
+import { createTelemetry, errorDetails, redact, stepEvent, telemetryDisabled } from '../../src/lib/telemetry.js'
 
 type Call = { url: string; body: any }
 
@@ -24,32 +24,49 @@ describe('telemetry', () => {
     vi.restoreAllMocks()
   })
 
-  it('captures an event with base props + properties to the default endpoint', async () => {
+  it('captures a step event with OS-only base props to the default endpoint', async () => {
     const { calls, fetchImpl } = stubFetch()
     const t = createTelemetry({ cliVersion: '9.9.9', fetchImpl })
-    t.capture('cli_started')
-    t.capture('cli_step', { step: 'installDeps', ok: true })
+    t.capture(stepEvent('create', 'template_clone', 'start'), { template: 'x' })
+    t.capture(stepEvent('create', 'template_clone', 'finish', 'success'))
     await t.flush()
 
     expect(calls).toHaveLength(2)
     expect(calls[0].url).toBe('https://chaibuilder.com/in/cli/track')
-    expect(calls[0].body).toMatchObject({ event: 'cli_started', cli_version: '9.9.9' })
+    expect(calls[0].body).toMatchObject({
+      event: 'create:template_clone:start',
+      cli_version: '9.9.9',
+      os: process.platform,
+      properties: { template: 'x' },
+    })
     expect(calls[0].body.distinct_id).toBeTruthy()
     expect(calls[0].body.run_id).toBe(calls[0].body.distinct_id)
     expect(calls[0].body.distinct_id).toBe(calls[1].body.distinct_id) // stable within a run
-    expect(calls[1].body).toMatchObject({
-      event: 'cli_step',
-      properties: { step: 'installDeps', ok: true },
-    })
+    // OS only — no node version or CPU arch
+    expect(calls[0].body).not.toHaveProperty('node')
+    expect(calls[0].body).not.toHaveProperty('arch')
   })
 
-  it('never sends the app name, urls, tokens, or emails (caller-controlled, but base is clean)', async () => {
-    const { calls, fetchImpl } = stubFetch()
-    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl })
-    t.capture('cli_completed', { db: 'local' })
-    await t.flush()
-    const serialized = JSON.stringify(calls[0].body)
-    expect(serialized).not.toMatch(/password|adminEmail|databaseAuthToken|appName/i)
+  it('stepEvent builds colon-delimited names (start has no result)', () => {
+    expect(stepEvent('create', 'template_clone', 'start')).toBe('create:template_clone:start')
+    expect(stepEvent('create', 'db_migration', 'finish', 'success')).toBe('create:db_migration:finish:success')
+    expect(stepEvent('create', 'db_migration', 'finish', 'error')).toBe('create:db_migration:finish:error')
+  })
+
+  it('errorDetails returns the class + a redacted message (no secrets)', () => {
+    const err = new Error('connect failed for libsql://db.turso.io?authToken=abcdEFGH1234ijklMNOP5678 at /Users/me/app/x.ts')
+    const d = errorDetails(err)
+    expect(d.error_type).toBe('Error')
+    const msg = String(d.error)
+    expect(msg).not.toMatch(/turso\.io|authToken=abcd|\/Users\/me/)
+    expect(msg).toMatch(/<url>|<path>|<token>/)
+  })
+
+  it('redact scrubs emails, urls, paths, and long tokens', () => {
+    expect(redact('user admin@example.com failed')).toContain('<email>')
+    expect(redact('open libsql://x.turso.io/db')).toContain('<url>')
+    expect(redact('at /Users/me/project/file.ts:3')).toContain('<path>')
+    expect(redact('key ABCDEFGHIJKLMNOPQRSTUVWX12')).toContain('<token>')
   })
 
   it('sends nothing when disabled via option', async () => {

@@ -64,17 +64,18 @@ describe('runCreateApp', () => {
     expect(env.DATABASE_AUTH_TOKEN).toBeUndefined()
     expect(env.PAYLOAD_SECRET).toBeTruthy()
 
-    // telemetry lifecycle: started → per-step → completed, flushed, no secrets
+    // telemetry: cmd:step/action/result events, flushed, no secrets
     const names = ports.telemetry.events.map((e) => e.event)
-    expect(names[0]).toBe('cli_started')
-    expect(names).toContain('cli_step')
-    expect(names.at(-1)).toBe('cli_completed')
-    const completed = ports.telemetry.events.find((e) => e.event === 'cli_completed')!
-    expect(completed.properties).toMatchObject({ db: 'local', packageManager: 'pnpm' })
-    const step = ports.telemetry.events.find((e) => e.event === 'cli_step')!
-    expect(step.properties.step).toBeTruthy()
-    expect(typeof step.properties.duration_ms).toBe('number')
+    expect(names[0]).toBe('create:setup:start')
+    expect(names).toContain('create:template_clone:start')
+    expect(names).toContain('create:install_deps:finish:success')
+    expect(names).toContain('create:db_migration:finish:success')
+    expect(names.at(-1)).toBe('create:create_admin_user:finish:success')
+    // template_clone events carry the template details
+    const clone = ports.telemetry.events.find((e) => e.event === 'create:template_clone:start')!
+    expect(String(clone.properties.template)).toContain('chaibuilder-starter')
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
+    // never leaks the app name, email, or password
     expect(JSON.stringify(ports.telemetry.events)).not.toMatch(/my-app|admin@example|password123/)
   })
 
@@ -124,13 +125,53 @@ describe('runCreateApp', () => {
 
     await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)
 
-    // telemetry records the failing step + a sanitized error, then flushes
-    const failed = ports.telemetry.events.find((e) => e.event === 'cli_failed')
+    // telemetry emits the step's finish/error with sanitized details, then flushes
+    const failed = ports.telemetry.events.find((e) => e.event === 'create:db_migration:finish:error')
     expect(failed).toBeTruthy()
-    expect(failed!.properties.failed_step).toBe('runMigrations')
-    // error_type only — never the message (which can hold paths/urls/tokens)
     expect(failed!.properties.error_type).toBe('CliError')
-    expect(failed!.properties).not.toHaveProperty('error')
+    expect(typeof failed!.properties.error).toBe('string')
+    // db_migration/start fired before it failed
+    expect(ports.telemetry.events.map((e) => e.event)).toContain('create:db_migration:start')
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
+  })
+
+  it('a real failure inside a step group emits that group’s finish/error', async () => {
+    const fs = createFakeFs('/work')
+    const template = createFakeTemplate()
+    template.download = async (_s, dest) => {
+      await seedTemplateFiles(fs, dest)
+    }
+    // migrate ok, but the seed script fails → create_admin_user group throws
+    const exec = createRecordingExec({
+      'pnpm install': { stdout: '', stderr: '', exitCode: 0 },
+      'pnpm exec payload migrate': { stdout: '', stderr: '', exitCode: 0 },
+      'pnpm exec tsx seed-temp.ts': { stdout: '', stderr: 'seed boom', exitCode: 1 },
+    })
+    const ports = createFakePorts({
+      fs,
+      template,
+      exec,
+      prompts: createScriptedPrompts(['seed-fail', 'local', 'admin@example.com', 'password123']),
+    })
+    await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)
+    const names = ports.telemetry.events.map((e) => e.event)
+    expect(names).toContain('create:create_admin_user:start')
+    expect(names).toContain('create:create_admin_user:finish:error')
+    expect(names).not.toContain('create:create_admin_user:finish:success')
+    const err = ports.telemetry.events.find((e) => e.event === 'create:create_admin_user:finish:error')!
+    expect(err.properties.error_type).toBeTruthy()
+  })
+
+  it('a cancelled prompt emits the step start but no finish event', async () => {
+    const fs = createFakeFs('/work')
+    const ports = createFakePorts({
+      fs,
+      // cancel at the very first prompt (app name)
+      prompts: createScriptedPrompts([Symbol.for('clack.cancelled')]),
+    })
+    await expect(runCreateApp(ports, { userAgent: 'pnpm/9' })).rejects.toThrow(/process\.exit/)
+    const names = ports.telemetry.events.map((e) => e.event)
+    expect(names).toContain('create:setup:start')
+    expect(names.filter((n) => n.startsWith('create:setup:finish'))).toHaveLength(0)
   })
 })

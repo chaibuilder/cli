@@ -66,7 +66,8 @@ export type LoggerPort = {
   taskSpinner(opts?: { leadingBlank?: boolean }): { start(msg: string): void; stop(msg: string): void; error(msg: string): void; message(msg: string): void }
 }
 
-export type TelemetryEvent = 'cli_started' | 'cli_step' | 'cli_completed' | 'cli_failed'
+/** Event name in `cmd:step/action/result` form, e.g. `create:template_clone/finish/success`. */
+export type TelemetryEvent = string
 
 export type TelemetryPort = {
   /** Fire-and-forget: records an event. Never throws, never blocks. */

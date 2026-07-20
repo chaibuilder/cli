@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { TelemetryEvent, TelemetryPort } from '../core/adapters.js'
+import type { TelemetryPort } from '../core/adapters.js'
 
 const DEFAULT_ENDPOINT = 'https://chaibuilder.com/in/cli/track'
 const SEND_TIMEOUT_MS = 2000
@@ -14,33 +14,45 @@ export type TelemetryOptions = {
   fetchImpl?: typeof fetch
 }
 
+export type StepAction = 'start' | 'finish'
+export type StepResult = 'success' | 'error'
+
 /** Telemetry is off when the user opts out via DO_NOT_TRACK or CHAIBUILDER_TELEMETRY_DISABLED. */
 export function telemetryDisabled(): boolean {
   return Boolean(process.env.CHAIBUILDER_TELEMETRY_DISABLED || process.env.DO_NOT_TRACK)
 }
 
 /**
+ * Build a colon-delimited event name: `cmd:step:start` for a start,
+ * `cmd:step:finish:result` for a finish (start carries no result).
+ */
+export function stepEvent(cmd: string, step: string, action: StepAction, result?: StepResult): string {
+  return result ? `${cmd}:${step}:${action}:${result}` : `${cmd}:${step}:${action}`
+}
+
+/**
  * Anonymous, best-effort telemetry. Every path is wrapped so it can never throw
  * or block the CLI: sends are fire-and-forget, bounded by a short timeout, and
  * awaited only at process-exit boundaries via flush().
+ *
+ * The only environment info collected is the OS. No node/arch, no package
+ * manager, no paths, emails, tokens, or file contents.
  */
 export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
   const disabled = opts.disabled ?? telemetryDisabled()
   const endpoint = opts.endpoint ?? process.env.CHAIBUILDER_TELEMETRY_URL ?? DEFAULT_ENDPOINT
   const doFetch = opts.fetchImpl ?? (globalThis.fetch as typeof fetch | undefined)
-  // Per-run anonymous id — nothing is written to the user's machine.
+  // Per-run anonymous id — nothing identifying is written to the user's machine.
   const id = safeUUID()
   const base = {
     distinct_id: id,
     run_id: id,
     cli_version: opts.cliVersion,
-    node: process.version,
-    platform: process.platform,
-    arch: process.arch,
+    os: process.platform,
   }
   const inflight = new Set<Promise<void>>()
 
-  function capture(event: TelemetryEvent, properties: Record<string, unknown> = {}): void {
+  function capture(event: string, properties: Record<string, unknown> = {}): void {
     if (disabled || typeof doFetch !== 'function') return
     let body: string
     try {
@@ -58,7 +70,6 @@ export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
     let timer: ReturnType<typeof setTimeout> | undefined
     const timeout = new Promise<void>((resolve) => {
       timer = setTimeout(resolve, timeoutMs)
-      // Don't let a pending flush timer keep the CLI process alive after it's done.
       timer.unref?.()
     })
     try {
@@ -69,6 +80,25 @@ export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
   }
 
   return { capture, flush }
+}
+
+/** Sanitized error details for a `finish/error` event: class + a redacted message. */
+export function errorDetails(err: unknown): Record<string, unknown> {
+  const e = err as { name?: string; message?: unknown; constructor?: { name?: string } }
+  return {
+    error_type: e?.name || e?.constructor?.name || 'Error',
+    error: redact(String(e?.message ?? err)).slice(0, 300),
+  }
+}
+
+/** Strip anything potentially identifying/secret from a free-text error message. */
+export function redact(s: string): string {
+  return s
+    .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, '<email>')
+    .replace(/\b(?:libsql|https?|wss?|postgres(?:ql)?|file):\/\/\S+/gi, '<url>')
+    .replace(/[A-Za-z]:\\[^\s"']+/g, '<path>')
+    .replace(/(?:\/[^\s/:"']+){2,}/g, '<path>')
+    .replace(/\b[A-Za-z0-9_-]{24,}\b/g, '<token>')
 }
 
 /** POST one event; swallows every error so telemetry can never crash the CLI. */
