@@ -22,27 +22,34 @@ export function telemetryDisabled(): boolean {
   return Boolean(process.env.CHAIBUILDER_TELEMETRY_DISABLED || process.env.DO_NOT_TRACK)
 }
 
-/**
- * Build a colon-delimited event name: `cmd:step:start` for a start,
- * `cmd:step:finish:result` for a finish (start carries no result).
- */
+/** `cmd:step:start` for a start, `cmd:step:finish:result` for a finish. */
 export function stepEvent(cmd: string, step: string, action: StepAction, result?: StepResult): string {
   return result ? `${cmd}:${step}:${action}:${result}` : `${cmd}:${step}:${action}`
 }
 
-/**
- * Anonymous, best-effort telemetry. Every path is wrapped so it can never throw
- * or block the CLI: sends are fire-and-forget, bounded by a short timeout, and
- * awaited only at process-exit boundaries via flush().
- *
- * The only environment info collected is the OS. No node/arch, no package
- * manager, no paths, emails, tokens, or file contents.
- */
+/** Emit start then finish:success|error around an async operation. */
+export async function trackStep<T>(
+  telemetry: TelemetryPort,
+  cmd: string,
+  step: string,
+  fn: () => Promise<T>,
+  props?: Record<string, unknown>,
+): Promise<T> {
+  telemetry.capture(stepEvent(cmd, step, 'start'), props)
+  try {
+    const result = await fn()
+    telemetry.capture(stepEvent(cmd, step, 'finish', 'success'), props)
+    return result
+  } catch (err) {
+    telemetry.capture(stepEvent(cmd, step, 'finish', 'error'), { ...props, ...errorDetails(err) })
+    throw err
+  }
+}
+
 export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
   const disabled = opts.disabled ?? telemetryDisabled()
   const endpoint = opts.endpoint ?? process.env.CHAIBUILDER_TELEMETRY_URL ?? DEFAULT_ENDPOINT
   const doFetch = opts.fetchImpl ?? (globalThis.fetch as typeof fetch | undefined)
-  // Per-run anonymous id — nothing identifying is written to the user's machine.
   const id = safeUUID()
   const base = {
     distinct_id: id,

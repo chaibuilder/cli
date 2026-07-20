@@ -23,22 +23,20 @@ import { introMessage } from '../ui/messages.js'
 const CMD = 'create'
 type PropsFn = (state: WizardState) => Record<string, unknown>
 
-/** A user Ctrl-C is not a failure — steps surface it as CliError('Cancelled'). */
+// A user Ctrl-C is not a failure — steps surface it as CliError('Cancelled').
 function isCancellation(ports: Ports, err: unknown): boolean {
   return ports.prompts.isCancel(err) || (err instanceof CliError && err.message === 'Cancelled')
 }
 
-/** Wrap a step so it emits `create:<step>/start/success` then finish/success|error. */
 function tracked(step: string, fn: Step, propsFn?: PropsFn): Step {
   return async (ctx, ports) => {
     ports.telemetry.capture(stepEvent(CMD, step, 'start'), propsFn?.(ctx))
     try {
       const patch = await fn(ctx, ports)
-      if (ports.prompts.isCancel(patch)) return patch // cancel: no finish event
+      if (ports.prompts.isCancel(patch)) return patch
       ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), propsFn?.({ ...ctx, ...patch }))
       return patch
     } catch (err) {
-      // On cancel, emit no finish event (the step just shows start).
       if (isCancellation(ports, err)) throw err
       ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'error'), { ...propsFn?.(ctx), ...errorDetails(err) })
       throw err
@@ -46,7 +44,6 @@ function tracked(step: string, fn: Step, propsFn?: PropsFn): Step {
   }
 }
 
-/** Same as tracked(), but for a group of steps run as one logical step. */
 function trackedSequence(step: string, fns: Step[], propsFn?: PropsFn): Step {
   return async (ctx, ports) => {
     ports.telemetry.capture(stepEvent(CMD, step, 'start'), propsFn?.(ctx))
@@ -54,7 +51,7 @@ function trackedSequence(step: string, fns: Step[], propsFn?: PropsFn): Step {
     try {
       for (const fn of fns) {
         const patch = await fn(state, ports)
-        if (ports.prompts.isCancel(patch)) return patch // cancel: no finish event
+        if (ports.prompts.isCancel(patch)) return patch
         state = { ...state, ...patch }
       }
       ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), propsFn?.(state))
@@ -67,7 +64,6 @@ function trackedSequence(step: string, fns: Step[], propsFn?: PropsFn): Step {
   }
 }
 
-/** Prints a labeled phase header (e.g. "[1/3] Database setup") between steps. */
 const phaseHeader = (title: string): Step => async (_ctx, ports) => {
   ports.log.message(pc.bold(title))
   return {}
