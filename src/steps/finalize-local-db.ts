@@ -22,6 +22,20 @@ export const finalizeLocalDb: Step = async (ctx, ports) => {
   const dbPath = localDbPath(ctx.appDir, ctx.databaseUrl, ports.fs.join)
   if (!dbPath) return {}
 
+  // On Windows, the SQLite client from the previous step might not have fully released
+  // the file lock immediately, which causes fsp.access (and thus ports.fs.exists) to
+  // occasionally throw an EBUSY error and return false. We retry a few times to give
+  // the OS time to release the handle.
+  let exists = false
+  for (let i = 0; i < 5; i++) {
+    if (await ports.fs.exists(dbPath)) {
+      exists = true
+      break
+    }
+    await new Promise((r) => setTimeout(r, 100))
+  }
+  if (!exists) return {}
+
   const spinner = ports.log.spinner()
   spinner.start('Making database Turso-compatible')
 
