@@ -14,11 +14,10 @@ export async function showTelemetryNoticeOnce(ports: Ports): Promise<void> {
     if (await ports.fs.exists(marker)) return
   } catch {}
 
-  ports.log.message(pc.bold('Anonymous usage telemetry'))
-  ports.log.note(pc.dim('ChaiBuilder collects anonymous telemetry to improve this CLI.'))
-  ports.log.note(pc.dim('Collected: your OS, CLI version, which step ran and its result,'))
-  ports.log.note(pc.dim('the template used, and redacted error details — nothing else.'))
-  ports.log.note(pc.dim('Opt out: set DO_NOT_TRACK=1 or CHAIBUILDER_TELEMETRY_DISABLED=1'))
+  ports.log.message(pc.bold('Help improve ChaiBuilder'))
+  ports.log.note(pc.dim('We collect anonymous usage data to make this CLI better.'))
+  ports.log.note(pc.dim('From your device, that\'s just your OS — nothing else'))
+  ports.log.note(pc.dim('Prefer to opt out? Set DO_NOT_TRACK=1 or CHAIBUILDER_TELEMETRY_DISABLED=1'))
 
   try {
     await ports.fs.mkdir(dir, { recursive: true })

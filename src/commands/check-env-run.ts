@@ -3,12 +3,10 @@ import type { Ports } from '../core/adapters.js'
 import { evaluateEnv } from '../lib/check-env.js'
 import { parseEnv } from '../lib/env-file.js'
 import { errorDetails, stepEvent } from '../lib/telemetry.js'
-import { showTelemetryNoticeOnce } from '../lib/telemetry-notice.js'
 
 const CMD = 'check_env'
 
 export async function runCheckEnv(ports: Ports): Promise<{ ok: boolean; exitCode: number }> {
-  await showTelemetryNoticeOnce(ports)
   ports.telemetry.capture(stepEvent(CMD, 'run', 'start'))
   try {
     const envPath = ports.fs.join(ports.fs.cwd(), '.env')
