@@ -4,9 +4,11 @@ import pc from 'picocolors'
 
 import { randomBytes as nodeRandomBytes } from 'node:crypto'
 import { promises as fsp } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { execa } from 'execa'
 import { downloadTemplate } from 'giget'
+import { createTelemetry } from '../lib/telemetry.js'
 import type {
   ExecPort,
   FsPort,
@@ -15,6 +17,21 @@ import type {
   PromptsPort,
   TemplatePort,
 } from './adapters.js'
+
+const require = createRequire(import.meta.url)
+
+/** CLI version from package.json — '../package.json' when bundled in dist/, else dev path. */
+function cliVersion(): string {
+  try {
+    return require('../package.json').version
+  } catch {
+    try {
+      return require('../../package.json').version
+    } catch {
+      return '0.0.0'
+    }
+  }
+}
 
 function createPrompts(): PromptsPort {
   return {
@@ -216,6 +233,7 @@ export function createRealPorts(): Ports {
     exec: createExec(),
     template: createTemplate(),
     log: createLog(),
+    telemetry: createTelemetry({ cliVersion: cliVersion() }),
     randomBytes: (size) => nodeRandomBytes(size),
   }
 }

@@ -20,6 +20,11 @@ describe('runCheckEnv', () => {
     const result = await runCheckEnv(ports)
     expect(result.ok).toBe(true)
     expect(result.exitCode).toBe(0)
+
+    const names = ports.telemetry.events.map((e) => e.event)
+    expect(names).toContain('check_env:run:start')
+    expect(names).toContain('check_env:run:finish:success')
+    expect(ports.telemetry.flushed).toBeGreaterThan(0)
   })
 
   it('missing required → exit 1', async () => {
@@ -31,6 +36,11 @@ describe('runCheckEnv', () => {
     expect(result.ok).toBe(false)
     expect(result.exitCode).toBe(1)
     expect(log.messages.some((m) => m.level === 'error')).toBe(true)
+
+    const failed = ports.telemetry.events.find((e) => e.event === 'check_env:run:finish:error')
+    expect(failed).toBeTruthy()
+    expect(failed!.properties.code).toBe('INVALID_ENV')
+    expect(ports.telemetry.events.map((e) => e.event)).not.toContain('check_env:run:finish:success')
   })
 
   it('warns on incomplete s3/smtp', async () => {

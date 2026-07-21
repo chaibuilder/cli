@@ -3,7 +3,7 @@ import type { PackageManager } from '../core/context.js'
 import { extractJsonProtocol, type JsonProtocolResult } from './json-protocol.js'
 import { execArgs } from './package-manager.js'
 
-export type AdminOp = 'set'
+export type AdminOp = 'set' | 'create-user'
 
 const RUNNER_FILENAME = '.chaibuilder-admin-runner.ts'
 
@@ -62,6 +62,28 @@ async function main() {
     }
     await payload.update({ collection: 'users', id: u.id, data: { password }, overrideAccess: true })
     print({ ok: true, data: { userId: String(u.id), email } })
+    return
+  }
+
+  if (op === 'create-user') {
+    const payload = await getPayloadLocal()
+    const existing = await payload.find({
+      collection: 'users',
+      where: { email: { equals: email } },
+      limit: 1,
+      overrideAccess: true,
+    })
+    const u = existing.docs[0]
+    if (u) {
+      print({ ok: true, data: { userId: String(u.id), created: false } })
+      return
+    }
+    const created = await payload.create({
+      collection: 'users',
+      data: { email, password },
+      overrideAccess: true,
+    })
+    print({ ok: true, data: { userId: String(created.id), created: true } })
     return
   }
 

@@ -6,6 +6,8 @@ import type {
   LoggerPort,
   Ports,
   PromptsPort,
+  TelemetryEvent,
+  TelemetryPort,
   TemplatePort,
 } from '../src/core/adapters.js'
 
@@ -250,18 +252,41 @@ export function fixedRandomBytes(fill = 0xab): (size: number) => Buffer {
   return (size) => Buffer.alloc(size, fill)
 }
 
+export type FakeTelemetry = TelemetryPort & {
+  events: { event: TelemetryEvent; properties: Record<string, unknown> }[]
+  flushed: number
+}
+
+export function createFakeTelemetry(): FakeTelemetry {
+  const events: FakeTelemetry['events'] = []
+  const api: FakeTelemetry = {
+    events,
+    flushed: 0,
+    capture(event, properties = {}) {
+      events.push({ event, properties })
+    },
+    async flush() {
+      api.flushed += 1
+    },
+  }
+  return api
+}
+
 export function createFakePorts(partial: Partial<Ports> & { fs?: FakeFs } = {}): Ports & {
   fs: FakeFs
   log: ReturnType<typeof createFakeLogger>
+  telemetry: FakeTelemetry
 } {
   const fs = partial.fs ?? createFakeFs()
   const log = (partial.log as ReturnType<typeof createFakeLogger>) ?? createFakeLogger()
+  const telemetry = (partial.telemetry as FakeTelemetry) ?? createFakeTelemetry()
   return {
     prompts: partial.prompts ?? createScriptedPrompts([]),
     fs,
     exec: partial.exec ?? createRecordingExec({}),
     template: partial.template ?? createFakeTemplate(),
     log,
+    telemetry,
     randomBytes: partial.randomBytes ?? fixedRandomBytes(),
   }
 }

@@ -66,11 +66,22 @@ export type LoggerPort = {
   taskSpinner(opts?: { leadingBlank?: boolean }): { start(msg: string): void; stop(msg: string): void; error(msg: string): void; message(msg: string): void }
 }
 
+/** Event name in `cmd:step/action/result` form, e.g. `create:template_clone/finish/success`. */
+export type TelemetryEvent = string
+
+export type TelemetryPort = {
+  /** Fire-and-forget: records an event. Never throws, never blocks. */
+  capture(event: TelemetryEvent, properties?: Record<string, unknown>): void
+  /** Await in-flight sends (bounded by timeout) before the process exits. */
+  flush(timeoutMs?: number): Promise<void>
+}
+
 export type Ports = {
   prompts: PromptsPort
   fs: FsPort
   exec: ExecPort
   template: TemplatePort
   log: LoggerPort
+  telemetry: TelemetryPort
   randomBytes: (size: number) => Buffer
 }
