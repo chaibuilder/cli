@@ -5,7 +5,6 @@ import { CliError } from '../core/errors.js'
 import { runSteps } from '../core/run-steps.js'
 import { TEMPLATE_SOURCE } from '../constants.js'
 import { errorDetails, stepEvent } from '../lib/telemetry.js'
-import { showTelemetryNoticeOnce } from '../lib/telemetry-notice.js'
 import { checkUpdate } from '../steps/check-update.js'
 import { chooseDatabase } from '../steps/choose-database.js'
 import { detectPm } from '../steps/detect-package-manager.js'
@@ -89,7 +88,6 @@ export async function runCreateApp(
   initial?: Partial<WizardState>,
 ): Promise<WizardState> {
   ports.log.intro(introMessage())
-  await showTelemetryNoticeOnce(ports)
   const state: WizardState = {
     appName: '',
     appDir: '',

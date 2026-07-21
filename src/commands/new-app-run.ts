@@ -6,7 +6,7 @@ import { createAppRecord, findUserIdByEmail, openDb } from '../lib/app-record.js
 import { runAdminOp } from '../lib/admin-runner.js'
 import { resolvePackageManagerForDir } from '../lib/package-manager.js'
 import { trackStep } from '../lib/telemetry.js'
-import { showTelemetryNoticeOnce } from '../lib/telemetry-notice.js'
+
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -19,7 +19,6 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  */
 export async function runNewApp(ports: Ports): Promise<void> {
   ports.log.intro('Create a new ChaiBuilder app')
-  await showTelemetryNoticeOnce(ports)
   try {
     const appDir = ports.fs.cwd()
     const envPath = ports.fs.join(appDir, '.env')

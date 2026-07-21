@@ -4,11 +4,10 @@ import { CliError } from '../core/errors.js'
 import { parseEnv, upsertEnv } from '../lib/env-file.js'
 import { listApps, openDb, type AppSummary } from '../lib/app-record.js'
 import { trackStep } from '../lib/telemetry.js'
-import { showTelemetryNoticeOnce } from '../lib/telemetry-notice.js'
+
 
 export async function runSwitchApp(ports: Ports): Promise<void> {
   ports.log.intro('Switch ChaiBuilder app')
-  await showTelemetryNoticeOnce(ports)
   try {
     const appDir = ports.fs.cwd()
     const envPath = ports.fs.join(appDir, '.env')
