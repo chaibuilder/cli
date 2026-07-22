@@ -24,6 +24,8 @@ describe('runCheckEnv', () => {
     const names = ports.telemetry.events.map((e) => e.event)
     expect(names).toContain('check_env:run:start')
     expect(names).toContain('check_env:run:finish:success')
+    expect(names).toContain('check_env:done')
+    expect(names).not.toContain('check_env:failed')
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
   })
 
@@ -40,7 +42,11 @@ describe('runCheckEnv', () => {
     const failed = ports.telemetry.events.find((e) => e.event === 'check_env:run:finish:error')
     expect(failed).toBeTruthy()
     expect(failed!.properties.code).toBe('INVALID_ENV')
+    const outcome = ports.telemetry.events.find((e) => e.event === 'check_env:failed')
+    expect(outcome).toBeTruthy()
+    expect(outcome!.properties.code).toBe('INVALID_ENV')
     expect(ports.telemetry.events.map((e) => e.event)).not.toContain('check_env:run:finish:success')
+    expect(ports.telemetry.events.map((e) => e.event)).not.toContain('check_env:done')
   })
 
   it('warns on incomplete s3/smtp', async () => {

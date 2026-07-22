@@ -1,4 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import type { TelemetryPort } from '../core/adapters.js'
 
 const DEFAULT_ENDPOINT = 'https://chaibuilder.com/in/cli/track'
@@ -12,6 +15,8 @@ export type TelemetryOptions = {
   disabled?: boolean
   /** Injectable fetch for tests; defaults to global fetch. */
   fetchImpl?: typeof fetch
+  /** Persistent anonymous id (per machine). Falls back to a per-run id if omitted. */
+  distinctId?: string
 }
 
 export type StepAction = 'start' | 'finish'
@@ -27,7 +32,45 @@ export function stepEvent(cmd: string, step: string, action: StepAction, result?
   return result ? `${cmd}:${step}:${action}:${result}` : `${cmd}:${step}:${action}`
 }
 
-/** Emit start then finish:success|error around an async operation. */
+/** True when running under a known CI provider (segments automated runs). */
+export function isCI(): boolean {
+  const e = process.env
+  return Boolean(
+    e.CI ||
+      e.CONTINUOUS_INTEGRATION ||
+      e.GITHUB_ACTIONS ||
+      e.GITLAB_CI ||
+      e.CIRCLECI ||
+      e.TRAVIS ||
+      e.BUILDKITE ||
+      e.TF_BUILD ||
+      e.JENKINS_URL,
+  )
+}
+
+const ERROR_CODE_ALIASES: Record<string, string> = {
+  template_clone: 'TEMPLATE_DOWNLOAD_FAILED',
+  db_migration: 'MIGRATION_FAILED',
+}
+
+/** Stable failure enum for a step, e.g. `MIGRATION_FAILED`, `INSTALL_DEPS_FAILED`. */
+export function errorCode(step: string): string {
+  return ERROR_CODE_ALIASES[step] ?? `${step.toUpperCase()}_FAILED`
+}
+
+const CODE_TAG = Symbol.for('chaibuilder.telemetryCode')
+
+/** Attach a failure `code` to an error so a later outcome event can reuse it. */
+export function tagCode(err: unknown, code: string): void {
+  if (err && typeof err === 'object') (err as Record<symbol, unknown>)[CODE_TAG] = code
+}
+
+/** Read a `code` attached by {@link tagCode}, if any. */
+export function readCode(err: unknown): string | undefined {
+  return err && typeof err === 'object' ? ((err as Record<symbol, unknown>)[CODE_TAG] as string | undefined) : undefined
+}
+
+/** Emit start then finish:success|error (with `duration_ms`, and `code` on error). */
 export async function trackStep<T>(
   telemetry: TelemetryPort,
   cmd: string,
@@ -35,13 +78,19 @@ export async function trackStep<T>(
   fn: () => Promise<T>,
   props?: Record<string, unknown>,
 ): Promise<T> {
+  const startedAt = Date.now()
   telemetry.capture(stepEvent(cmd, step, 'start'), props)
   try {
     const result = await fn()
-    telemetry.capture(stepEvent(cmd, step, 'finish', 'success'), props)
+    telemetry.capture(stepEvent(cmd, step, 'finish', 'success'), { ...props, duration_ms: Date.now() - startedAt })
     return result
   } catch (err) {
-    telemetry.capture(stepEvent(cmd, step, 'finish', 'error'), { ...props, ...errorDetails(err) })
+    telemetry.capture(stepEvent(cmd, step, 'finish', 'error'), {
+      ...props,
+      ...errorDetails(err),
+      code: errorCode(step),
+      duration_ms: Date.now() - startedAt,
+    })
     throw err
   }
 }
@@ -50,20 +99,25 @@ export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
   const disabled = opts.disabled ?? telemetryDisabled()
   const endpoint = opts.endpoint ?? process.env.CHAIBUILDER_TELEMETRY_URL ?? DEFAULT_ENDPOINT
   const doFetch = opts.fetchImpl ?? (globalThis.fetch as typeof fetch | undefined)
-  const id = safeUUID()
   const base = {
-    distinct_id: id,
-    run_id: id,
+    distinct_id: opts.distinctId ?? safeUUID(),
+    run_id: safeUUID(),
     cli_version: opts.cliVersion,
     os: process.platform,
   }
+  const baseProps = { is_ci: isCI() }
   const inflight = new Set<Promise<void>>()
 
   function capture(event: string, properties: Record<string, unknown> = {}): void {
     if (disabled || typeof doFetch !== 'function') return
     let body: string
     try {
-      body = JSON.stringify({ event, ...base, timestamp: new Date().toISOString(), properties })
+      body = JSON.stringify({
+        event,
+        ...base,
+        timestamp: new Date().toISOString(),
+        properties: { ...baseProps, ...properties },
+      })
     } catch {
       return
     }
@@ -137,5 +191,28 @@ function safeUUID(): string {
     return randomUUID()
   } catch {
     return `run_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`
+  }
+}
+
+/**
+ * Persistent anonymous machine id: read (or create once) a UUID at
+ * `~/.config/chaibuilder/id`. Best-effort — never throws; falls back to a
+ * per-run id if the file can't be read or written.
+ */
+export function resolveDistinctId(idFile?: string): string {
+  try {
+    const file = idFile ?? join(homedir(), '.config', 'chaibuilder', 'id')
+    try {
+      const existing = readFileSync(file, 'utf8').trim()
+      if (existing) return existing
+    } catch {}
+    const id = safeUUID()
+    try {
+      mkdirSync(dirname(file), { recursive: true })
+      writeFileSync(file, id + '\n')
+    } catch {}
+    return id
+  } catch {
+    return safeUUID()
   }
 }

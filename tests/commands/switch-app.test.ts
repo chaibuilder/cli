@@ -40,6 +40,9 @@ describe('runSwitchApp', () => {
     const names = ports.telemetry.events.map((e) => e.event)
     expect(names).toContain('switch:load_apps:finish:success')
     expect(names).toContain('switch:switch_app:finish:success')
+    const done = ports.telemetry.events.find((e) => e.event === 'switch:done')!
+    expect(done).toBeTruthy()
+    expect(done.properties.changed).toBe(true)
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
   })
 
@@ -49,6 +52,9 @@ describe('runSwitchApp', () => {
     const ports = createFakePorts({ fs, prompts: createScriptedPrompts(['app-a']) })
     await runSwitchApp(ports)
     expect(parseEnv(await fs.readFile('/app/.env')).CHAIBUILDER_APP_KEY).toBe('app-a')
+    const done = ports.telemetry.events.find((e) => e.event === 'switch:done')!
+    expect(done).toBeTruthy()
+    expect(done.properties.changed).toBe(false)
   })
 
   it('errors when no apps exist', async () => {

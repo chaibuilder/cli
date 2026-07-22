@@ -5,7 +5,7 @@ import { parseEnv, upsertEnv } from '../lib/env-file.js'
 import { createAppRecord, findUserIdByEmail, openDb } from '../lib/app-record.js'
 import { runAdminOp } from '../lib/admin-runner.js'
 import { resolvePackageManagerForDir } from '../lib/package-manager.js'
-import { trackStep } from '../lib/telemetry.js'
+import { errorDetails, trackStep } from '../lib/telemetry.js'
 
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -18,6 +18,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
  * CHAIBUILDER_APP_KEY at it.
  */
 export async function runNewApp(ports: Ports): Promise<void> {
+  const startedAt = Date.now()
   ports.log.intro('Create a new ChaiBuilder app')
   try {
     const appDir = ports.fs.cwd()
@@ -97,7 +98,11 @@ export async function runNewApp(ports: Ports): Promise<void> {
     ports.log.message(pc.bold('Next steps'))
     ports.log.note(`Active app is now ${pc.cyan(appName)} (${appId}).`)
     ports.log.note('Restart your dev server to load it.')
+    ports.telemetry.capture('new:done', { duration_ms: Date.now() - startedAt })
     ports.log.outro('Done')
+  } catch (err) {
+    ports.telemetry.capture('new:failed', { ...errorDetails(err), duration_ms: Date.now() - startedAt })
+    throw err
   } finally {
     await ports.telemetry.flush()
   }

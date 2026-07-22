@@ -7,12 +7,15 @@ import { errorDetails, stepEvent } from '../lib/telemetry.js'
 const CMD = 'check_env'
 
 export async function runCheckEnv(ports: Ports): Promise<{ ok: boolean; exitCode: number }> {
+  const startedAt = Date.now()
+  const dur = () => ({ duration_ms: Date.now() - startedAt })
   ports.telemetry.capture(stepEvent(CMD, 'run', 'start'))
   try {
     const envPath = ports.fs.join(ports.fs.cwd(), '.env')
     if (!(await ports.fs.exists(envPath))) {
       ports.log.error('Missing .env file')
-      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), { code: 'MISSING_ENV_FILE' })
+      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), { code: 'MISSING_ENV_FILE', ...dur() })
+      ports.telemetry.capture(`${CMD}:failed`, { code: 'MISSING_ENV_FILE', ...dur() })
       return { ok: false, exitCode: 1 }
     }
 
@@ -32,18 +35,18 @@ export async function runCheckEnv(ports: Ports): Promise<{ ok: boolean; exitCode
 
     if (result.ok) {
       ports.log.success('Required env vars look good')
-      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'success'))
+      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'success'), dur())
+      ports.telemetry.capture(`${CMD}:done`, dur())
     } else {
-      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), {
-        code: 'INVALID_ENV',
-        missing_count: result.missing.length,
-        empty_count: result.empty.length,
-      })
+      const props = { code: 'INVALID_ENV', missing_count: result.missing.length, empty_count: result.empty.length }
+      ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), { ...props, ...dur() })
+      ports.telemetry.capture(`${CMD}:failed`, { ...props, ...dur() })
     }
 
     return { ok: result.ok, exitCode: result.ok ? 0 : 1 }
   } catch (err) {
-    ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), errorDetails(err))
+    ports.telemetry.capture(stepEvent(CMD, 'run', 'finish', 'error'), { ...errorDetails(err), ...dur() })
+    ports.telemetry.capture(`${CMD}:failed`, { ...errorDetails(err), ...dur() })
     throw err
   } finally {
     await ports.telemetry.flush()

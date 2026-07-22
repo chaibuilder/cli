@@ -48,6 +48,8 @@ describe('runNewApp', () => {
     const names = ports.telemetry.events.map((e) => e.event)
     expect(names).toContain('new:create_app:finish:success')
     expect(names).not.toContain('new:create_user:start') // existing user reused
+    expect(names).toContain('new:done')
+    expect(names).not.toContain('new:failed')
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
     expect(JSON.stringify(ports.telemetry.events)).not.toMatch(/admin@example|password/)
   })

@@ -8,7 +8,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { execa } from 'execa'
 import { downloadTemplate } from 'giget'
-import { createTelemetry } from '../lib/telemetry.js'
+import { createTelemetry, resolveDistinctId, telemetryDisabled } from '../lib/telemetry.js'
 import type {
   ExecPort,
   FsPort,
@@ -233,7 +233,10 @@ export function createRealPorts(): Ports {
     exec: createExec(),
     template: createTemplate(),
     log: createLog(),
-    telemetry: createTelemetry({ cliVersion: cliVersion() }),
+    telemetry: createTelemetry({
+      cliVersion: cliVersion(),
+      distinctId: telemetryDisabled() ? undefined : resolveDistinctId(),
+    }),
     randomBytes: (size) => nodeRandomBytes(size),
   }
 }
