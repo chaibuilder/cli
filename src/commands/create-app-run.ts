@@ -10,6 +10,7 @@ import { chooseDatabase } from '../steps/choose-database.js'
 import { detectPm } from '../steps/detect-package-manager.js'
 import { downloadTemplate } from '../steps/download-template.js'
 import { finalizeLocalDb } from '../steps/finalize-local-db.js'
+import { initGit } from '../steps/init-git.js'
 import { installDeps } from '../steps/install-deps.js'
 import { outro } from '../steps/outro.js'
 import { promptAppName } from '../steps/prompt-app-name.js'
@@ -86,6 +87,7 @@ export const createAppSteps = [
   tracked('db_migration', runMigrations),
   trackedSequence('create_admin_user', [phaseHeader('[2/3] Create admin user'), setupAppAndUser, seedDb]),
   finalizeLocalDb,
+  initGit,
   outro,
 ]
 
