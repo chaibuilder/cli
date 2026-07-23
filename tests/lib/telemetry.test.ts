@@ -10,9 +10,11 @@ import {
   redact,
   resolveDistinctId,
   stepEvent,
+  telemetryDebug,
   telemetryDisabled,
   trackStep,
 } from '../../src/lib/telemetry.js'
+import { drainQueue } from '../../src/lib/telemetry-queue.js'
 import { createFakeTelemetry } from '../fakes.js'
 
 type Call = { url: string; body: any }
@@ -32,6 +34,7 @@ describe('telemetry', () => {
     delete process.env.DO_NOT_TRACK
     delete process.env.CHAIBUILDER_TELEMETRY_DISABLED
     delete process.env.CHAIBUILDER_TELEMETRY_URL
+    delete process.env.CHAIBUILDER_TELEMETRY_DEBUG
   })
   afterEach(() => {
     for (const k of Object.keys(process.env)) if (!(k in savedEnv)) delete process.env[k]
@@ -47,7 +50,7 @@ describe('telemetry', () => {
     await t.flush()
 
     expect(calls).toHaveLength(2)
-    expect(calls[0].url).toBe('https://chaibuilder.com/in/cli/track')
+    expect(calls[0].url).toBe('https://www.chaibuilder.com/in/cli/track')
     expect(calls[0].body).toMatchObject({
       event: 'create:template_clone:start',
       cli_version: '9.9.9',
@@ -86,6 +89,36 @@ describe('telemetry', () => {
     expect(redact('key ABCDEFGHIJKLMNOPQRSTUVWX12')).toContain('<token>')
   })
 
+  it('redact scrubs credentials, bearer tokens, prefixed keys, and more URL schemes', () => {
+    expect(redact('PAYLOAD_SECRET=super-secret-value')).not.toContain('super-secret-value')
+    expect(redact('password: hunter2xyz')).not.toContain('hunter2xyz')
+    expect(redact('Authorization: Bearer abc.def.ghijkl')).not.toContain('abc.def.ghijkl')
+    expect(redact('using ghp_ABCDEFGHIJKLMNOP1234')).toContain('<token>')
+    expect(redact('key sk-live-abcdEFGH1234')).toContain('<token>')
+    expect(redact('id AKIAIOSFODNN7EXAMPLE denied')).toContain('<token>')
+    expect(redact('mongodb+srv://u:p@cluster0.mongodb.net/db')).toContain('<url>')
+  })
+
+  it('redact leaves benign text intact', () => {
+    expect(redact('migration failed on table users')).toBe('migration failed on table users')
+    expect(redact('exit code 1 while running install')).toBe('exit code 1 while running install')
+  })
+
+  it('redact never leaks embedded secrets (fuzz)', () => {
+    const secrets = ['ghp_' + 'a'.repeat(30), 'sk-live-' + 'b'.repeat(24), 'AKIA' + 'C'.repeat(16), 'x'.repeat(40)]
+    const templates = [
+      (s: string) => `connect failed authToken=${s} at /home/u/app.ts`,
+      (s: string) => `error: password=${s};`,
+      (s: string) => `open libsql://db.turso.io?token=${s}`,
+      (s: string) => `Bearer ${s} was rejected`,
+    ]
+    for (const s of secrets) {
+      for (const t of templates) {
+        expect(redact(t(s))).not.toContain(s)
+      }
+    }
+  })
+
   it('sends nothing when disabled via option', async () => {
     const { calls, fetchImpl } = stubFetch()
     const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl, disabled: true })
@@ -101,6 +134,27 @@ describe('telemetry', () => {
     delete process.env.DO_NOT_TRACK
     process.env.CHAIBUILDER_TELEMETRY_DISABLED = '1'
     expect(telemetryDisabled()).toBe(true)
+  })
+
+  it('telemetryDebug reflects CHAIBUILDER_TELEMETRY_DEBUG', () => {
+    expect(telemetryDebug()).toBe(false)
+    process.env.CHAIBUILDER_TELEMETRY_DEBUG = '1'
+    expect(telemetryDebug()).toBe(true)
+  })
+
+  it('echoes events to stderr in debug mode', async () => {
+    process.env.CHAIBUILDER_TELEMETRY_DEBUG = '1'
+    const writes: string[] = []
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((s: any) => {
+      writes.push(String(s))
+      return true
+    }) as any)
+    const { fetchImpl } = stubFetch()
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl })
+    t.capture('create:setup:start', { template: 'x' })
+    await t.flush()
+    spy.mockRestore()
+    expect(writes.some((w) => w.includes('[telemetry]') && w.includes('create:setup:start'))).toBe(true)
   })
 
   it('respects CHAIBUILDER_TELEMETRY_URL override', async () => {
@@ -128,6 +182,55 @@ describe('telemetry', () => {
     const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl })
     expect(() => t.capture('cli_started')).not.toThrow()
     await expect(t.flush()).resolves.toBeUndefined()
+  })
+
+  it('queues a failed send and resends it on the next init', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'chai-tq-')), 'queue.jsonl')
+    // run 1: fetch always fails → the event is queued
+    const failing = vi.fn(async () => {
+      throw new Error('offline')
+    }) as unknown as typeof fetch
+    const t1 = createTelemetry({ cliVersion: '1.0.0', fetchImpl: failing, queueFile: file, disabled: false })
+    t1.capture('create:setup:start')
+    await t1.flush()
+    expect(failing).toHaveBeenCalledTimes(1)
+
+    // run 2: fetch succeeds → the queued event is drained and resent
+    const ok = stubFetch()
+    const t2 = createTelemetry({ cliVersion: '1.0.0', fetchImpl: ok.fetchImpl, queueFile: file, disabled: false })
+    await t2.flush()
+    expect(ok.calls.some((c) => c.body.event === 'create:setup:start')).toBe(true)
+  })
+
+  it('does not touch the queue when no queueFile is given', async () => {
+    const failing = vi.fn(async () => {
+      throw new Error('offline')
+    }) as unknown as typeof fetch
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl: failing, disabled: false })
+    t.capture('x')
+    await expect(t.flush()).resolves.toBeUndefined() // no throw, no queue side effects
+  })
+
+  it('does not re-queue permanent (4xx) failures', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'chai-tq4-')), 'queue.jsonl')
+    const fetch400 = vi.fn(async () => new Response(null, { status: 400 })) as unknown as typeof fetch
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl: fetch400, queueFile: file, disabled: false })
+    t.capture('x')
+    await t.flush()
+    expect(drainQueue(file)).toEqual([]) // 4xx is permanent — not retried
+  })
+
+  it('queues already-redacted bodies (no secret leak into the retry file)', async () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'chai-tqr-')), 'queue.jsonl')
+    const failing = vi.fn(async () => {
+      throw new Error('offline')
+    }) as unknown as typeof fetch
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl: failing, queueFile: file, disabled: false })
+    t.capture('create:db_migration:finish:error', errorDetails(new Error('boom password=hunter2secret')))
+    await t.flush()
+    const queued = drainQueue(file).join('\n')
+    expect(queued).not.toContain('hunter2secret')
+    expect(queued).toContain('<redacted>')
   })
 
   it('uses the provided persistent distinctId with a separate run_id', async () => {

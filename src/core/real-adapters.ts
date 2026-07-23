@@ -9,6 +9,7 @@ import path from 'node:path'
 import { execa } from 'execa'
 import { downloadTemplate } from 'giget'
 import { createTelemetry, resolveDistinctId, telemetryDisabled } from '../lib/telemetry.js'
+import { telemetryQueuePath } from '../lib/telemetry-queue.js'
 import type {
   ExecPort,
   FsPort,
@@ -227,6 +228,7 @@ function createLog(): LoggerPort {
 }
 
 export function createRealPorts(): Ports {
+  const optedOut = telemetryDisabled()
   return {
     prompts: createPrompts(),
     fs: createFs(),
@@ -235,7 +237,9 @@ export function createRealPorts(): Ports {
     log: createLog(),
     telemetry: createTelemetry({
       cliVersion: cliVersion(),
-      distinctId: telemetryDisabled() ? undefined : resolveDistinctId(),
+      disabled: optedOut,
+      distinctId: optedOut ? undefined : resolveDistinctId(),
+      queueFile: telemetryQueuePath(),
     }),
     randomBytes: (size) => nodeRandomBytes(size),
   }

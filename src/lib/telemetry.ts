@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import type { TelemetryPort } from '../core/adapters.js'
+import { drainQueue, enqueueFailed } from './telemetry-queue.js'
 
-const DEFAULT_ENDPOINT = 'https://chaibuilder.com/in/cli/track'
+const DEFAULT_ENDPOINT = 'https://www.chaibuilder.com/in/cli/track'
 const SEND_TIMEOUT_MS = 2000
 
 export type TelemetryOptions = {
@@ -17,6 +18,8 @@ export type TelemetryOptions = {
   fetchImpl?: typeof fetch
   /** Persistent anonymous id (per machine). Falls back to a per-run id if omitted. */
   distinctId?: string
+  /** File for the failed-send retry queue. When set, failed sends are queued and drained on init. */
+  queueFile?: string
 }
 
 export type StepAction = 'start' | 'finish'
@@ -25,6 +28,11 @@ export type StepResult = 'success' | 'error'
 /** Telemetry is off when the user opts out via DO_NOT_TRACK or CHAIBUILDER_TELEMETRY_DISABLED. */
 export function telemetryDisabled(): boolean {
   return Boolean(process.env.CHAIBUILDER_TELEMETRY_DISABLED || process.env.DO_NOT_TRACK)
+}
+
+/** Debug mode: echo each event to stderr instead of/alongside sending. */
+export function telemetryDebug(): boolean {
+  return Boolean(process.env.CHAIBUILDER_TELEMETRY_DEBUG)
 }
 
 /** `cmd:step:start` for a start, `cmd:step:finish:result` for a finish. */
@@ -106,10 +114,21 @@ export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
     os: process.platform,
   }
   const baseProps = { is_ci: isCI() }
+  const debug = telemetryDebug()
+  const queueFile = opts.queueFile
   const inflight = new Set<Promise<void>>()
 
+  function post(body: string): void {
+    if (typeof doFetch !== 'function') return
+    const promise = send(doFetch, endpoint, body).then((result) => {
+      if (result === 'retry' && queueFile) enqueueFailed(body, queueFile)
+    })
+    inflight.add(promise)
+    void promise.finally(() => inflight.delete(promise))
+  }
+
   function capture(event: string, properties: Record<string, unknown> = {}): void {
-    if (disabled || typeof doFetch !== 'function') return
+    if (disabled) return
     let body: string
     try {
       body = JSON.stringify({
@@ -121,9 +140,13 @@ export function createTelemetry(opts: TelemetryOptions): TelemetryPort {
     } catch {
       return
     }
-    const promise = send(doFetch, endpoint, body)
-    inflight.add(promise)
-    void promise.finally(() => inflight.delete(promise))
+    if (debug) process.stderr.write(`[telemetry] ${body}\n`)
+    post(body)
+  }
+
+  // Retry events that failed to send on a previous run.
+  if (!disabled && queueFile && typeof doFetch === 'function') {
+    for (const body of drainQueue(queueFile)) post(body)
   }
 
   async function flush(timeoutMs = SEND_TIMEOUT_MS): Promise<void> {
@@ -148,7 +171,7 @@ export function errorDetails(err: unknown): Record<string, unknown> {
   const e = err as { name?: string; message?: unknown; constructor?: { name?: string } }
   return {
     error_type: e?.name || e?.constructor?.name || 'Error',
-    error: redact(String(e?.message ?? err)).slice(0, 300),
+    error: redact(String(e?.message ?? err).slice(0, 2000)).slice(0, 300),
   }
 }
 
@@ -156,20 +179,34 @@ export function errorDetails(err: unknown): Record<string, unknown> {
 export function redact(s: string): string {
   return s
     .replace(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi, '<email>')
-    .replace(/\b(?:libsql|https?|wss?|postgres(?:ql)?|file):\/\/\S+/gi, '<url>')
+    .replace(/\b(?:libsql|https?|wss?|postgres(?:ql)?|mysql|mongodb(?:\+srv)?|redis|amqps?|file):\/\/\S+/gi, '<url>')
+    .replace(/\bbearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer <token>')
+    .replace(
+      /\b(\w*(?:password|passwd|pwd|secret|token|api[_-]?key|auth[_-]?token|access[_-]?key|client[_-]?secret))(["']?\s*[:=]\s*["']?)([^\s"'&,;]+)/gi,
+      '$1$2<redacted>',
+    )
+    .replace(/\b(?:ghp|gho|ghs|ghr|ghu|xox[baprs])[_-][A-Za-z0-9_-]{6,}/g, '<token>')
+    .replace(/\b(?:sk|pk|rk)[_-][A-Za-z0-9_-]{10,}/g, '<token>')
+    .replace(/\b(?:AKIA|ASIA)[A-Z0-9]{12,}\b/g, '<token>')
     .replace(/[A-Za-z]:\\[^\s"']+/g, '<path>')
     .replace(/(?:\/[^\s/:"']+){2,}/g, '<path>')
     .replace(/\b[A-Za-z0-9_-]{24,}\b/g, '<token>')
 }
 
-/** POST one event; never throws, and always settles within SEND_TIMEOUT_MS. */
-async function send(doFetch: typeof fetch, endpoint: string, body: string): Promise<void> {
+type SendResult = 'ok' | 'retry' | 'drop'
+
+/**
+ * POST one event; never throws, settles within SEND_TIMEOUT_MS.
+ * `ok` = delivered, `retry` = transient (network/timeout/5xx) so re-queue,
+ * `drop` = permanent (4xx) so don't re-queue.
+ */
+async function send(doFetch: typeof fetch, endpoint: string, body: string): Promise<SendResult> {
   const controller = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
-  const timeout = new Promise<void>((resolve) => {
+  const timeout = new Promise<SendResult>((resolve) => {
     timer = setTimeout(() => {
       controller.abort()
-      resolve()
+      resolve('retry')
     }, SEND_TIMEOUT_MS)
     timer.unref?.()
   })
@@ -178,9 +215,16 @@ async function send(doFetch: typeof fetch, endpoint: string, body: string): Prom
     headers: { 'content-type': 'application/json' },
     body,
     signal: controller.signal,
-  }).then(() => undefined, () => undefined)
+  }).then(
+    (res): SendResult => {
+      if (!res || typeof res.status !== 'number') return 'ok'
+      if (res.ok) return 'ok'
+      return res.status >= 500 ? 'retry' : 'drop'
+    },
+    (): SendResult => 'retry',
+  )
   try {
-    await Promise.race([attempt, timeout])
+    return await Promise.race([attempt, timeout])
   } finally {
     if (timer) clearTimeout(timer)
   }
