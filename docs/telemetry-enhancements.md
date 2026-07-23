@@ -57,6 +57,19 @@ Possible improvements to the ChaiBuilder CLI telemetry (CLI events, the
 
 **No endpoint change required:** `distinct_id`/`run_id` are existing top-level fields (values only changed); `is_ci`, `code`, `duration_ms` ride inside `properties`, which the endpoint forwards to PostHog wholesale.
 
+### Implemented — phase 2 (robustness, endpoint, debug)
+
+- **2.5 redaction hardening** — key=value credentials (incl. `FOO_SECRET=`), Bearer tokens, prefixed keys (`ghp_`/`sk-`/`AKIA`/`xox…`), more URL schemes; + a fuzz test.
+- **3.2 www endpoint** — default is `https://www.chaibuilder.com/in/cli/track` (skips the 308 hop; verified non-www 308→www and www responds directly).
+- **3.6 retry queue** — failed sends persist to `telemetry-queue.jsonl` (capped 50) and drain + resend on the next run (transient/5xx only; 4xx dropped).
+- **6.1 `CHAIBUILDER_TELEMETRY_DEBUG`** — echoes each event to stderr.
+
+**Deliberately not done — consent UI (2.1 / 2.2 / 2.3 / 2.4):** telemetry is anonymous, so there is no first-run notice, no `telemetry` subcommand, and no persisted config opt-out. Opt-out is env-only: `DO_NOT_TRACK=1` or `CHAIBUILDER_TELEMETRY_DISABLED=1`.
+
+**N/A — 1.7 homepage source:** the CLI has no remote homepage fetch (the first page always uses bundled `DEFAULT_BLOCKS`), so there's no remote-vs-fallback to segment. Revisit only if a remote homepage fetch is added.
+
+**Still not in this repo:** 3.1 batching / 3.3 rate-limit / 3.4 geo (cbpl endpoint), 4.x dashboards (PostHog UI), 5.2/5.4 CI (cli-e2e has no remote), 1.6 extra dimensions (needs a data-scope decision), 3.5 posthog-node (would bypass the server-side endpoint — not recommended).
+
 ---
 
 ## 2. Privacy & consent
