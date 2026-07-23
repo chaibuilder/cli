@@ -43,11 +43,11 @@ export const DEFAULT_APP_THEME = {
 } as const;
 
 export const DEFAULT_HOME_SEO = {
-  title: "Back At You",
+  title: "Home",
   jsonLD: "",
   keyword: "",
   noIndex: false,
-  ogTitle: "Back At You",
+  ogTitle: "Home",
   noFollow: false,
   metaOther: "",
   description: "",
@@ -64,178 +64,347 @@ export function getDefaultHomeSeo(appName: string) {
 }
 
 export const DEFAULT_BLOCKS = [
-    {
-        "styles": "#styles:,min-h-screen w-full flex flex-col items-center justify-center bg-background p-6 font-sans",
-        "tag": "div",
-        "backgroundImage": "",
-        "_id": "_t8tsG",
-        "_type": "Box",
-        "_name": "Onboarding Full Screen",
-        "_bid": "RVTjJ5"
+  {
+    "styles": "#styles:,flex min-h-screen w-full flex-col items-center justify-center bg-background font-sans px-6 py-20",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "l5FI82",
+    "_type": "Box",
+    "_name": "Box",
+    "_bid": "OwxCtC"
+  },
+  {
+    "styles": "#styles:,flex w-full max-w-3xl flex-col items-center text-center",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "zhiMRX",
+    "_parent": "l5FI82",
+    "_type": "Box",
+    "_name": "Box"
+  },
+  {
+    "styles": "#styles:,w-max mb-6",
+    "tag": "picture",
+    "backgroundImage": "",
+    "_id": "k5d_Ve",
+    "_parent": "zhiMRX",
+    "_type": "Box",
+    "_name": "Picture"
+  },
+  {
+    "styles": "#styles:,h-10 w-auto object-contain",
+    "image": "https://www.chaibuilder.com/api/media/file/lockup-horizontal-light-ZUc9GXsCiv.png",
+    "width": "300",
+    "height": "80",
+    "mobileImage": "",
+    "mobileWidth": "",
+    "mobileHeight": "",
+    "alt": "Builder Logo",
+    "lazyLoading": "true",
+    "_id": "SFozOF",
+    "_parent": "k5d_Ve",
+    "_type": "Image"
+  },
+  {
+    "tag": "h1",
+    "styles": "#styles:,mb-6 text-4xl font-light tracking-tight text-foreground sm:text-5xl lg:text-6xl",
+    "content": "Heading goes here",
+    "_id": "oRplIE",
+    "_parent": "zhiMRX",
+    "_type": "Heading",
+  },
+  {
+    "styles": "#styles:,text-black",
+    "content": "You're ",
+    "_id": "whM8Da",
+    "_parent": "oRplIE",
+    "_type": "Text"
+  },
+  {
+    "styles": "#styles:,font-medium",
+    "content": "all set.",
+    "_id": "2nL2QO",
+    "_parent": "oRplIE",
+    "_type": "Span",
+    "tag": "span"
+  },
+  {
+    "styles": "#styles:,mb-10 text-lg font-light leading-relaxed text-muted-foreground",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "0F3lxY",
+    "_type": "Box",
+    "_name": "Box",
+    "styles_attrs": {
+      "data-animation": "slide-up|ease-out|500|300|once"
     },
-    {
-        "styles": "#styles:,w-full max-w-md mx-auto flex flex-col items-center text-center space-y-8",
-        "tag": "div",
-        "backgroundImage": "",
-        "_id": "p2pFa_",
-        "_parent": "_t8tsG",
-        "_type": "Box",
-        "_name": "Box",
-        "styles_attrs": {
-            "data-animation": "fade-in|ease-out|700|0|once"
-        }
-    },
-    {
-        "styles": "#styles:,block mb-4",
-        "tag": "picture",
-        "backgroundImage": "",
-        "_id": "_0dL2Y",
-        "_parent": "p2pFa_",
-        "_type": "Box",
-        "_name": "Picture"
-    },
-    {
-        "styles": "#styles:,w-48 h-auto object-contain mx-auto",
-        "image": "https://www.chaibuilder.com/api/media/file/lockup-horizontal-light-ZUc9GXsCiv.png",
-        "width": "300",
-        "height": "80",
-        "mobileImage": "",
-        "mobileWidth": "",
-        "mobileHeight": "",
-        "alt": "ChaiBuilder Logo",
-        "lazyLoading": "true",
-        "_id": "VMZPqk",
-        "_parent": "_0dL2Y",
-        "_type": "Image",
-        "_bid": "dS8zaz"
-    },
-    {
-        "styles": "#styles:,space-y-3",
-        "tag": "div",
-        "backgroundImage": "",
-        "_id": "t8R6Nr",
-        "_parent": "p2pFa_",
-        "_type": "Box",
-        "_name": "Box"
-    },
-    {
-        "tag": "h2",
-        "styles": "#styles:,text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground",
-        "content": "Hi, All set for you.",
-        "_id": "c1drUL",
-        "_parent": "t8R6Nr",
-        "_type": "Heading",
-        "_bid": "wzPBe6"
-    },
-    {
-        "styles": "#styles:,text-muted-foreground text-base sm:text-lg",
-        "content": "<p>Your workspace is ready to go. Let's start building something amazing.</p>",
-        "_id": "x8Jkfm",
-        "_parent": "t8R6Nr",
-        "_type": "Paragraph"
-    },
-    {
-        "styles": "#styles:,w-full sm:w-auto mt-4",
-        "content": "",
-        "_id": "WP9IWJ",
-        "_parent": "p2pFa_",
-        "_type": "Span",
-        "tag": "span"
-    },
-    {
-        "styles": "#styles:,dt#btn dt#btn-primary h-12 px-8 w-full group text-base font-semibold shadow-lg hover:shadow-xl transition-all rounded-xl sm:w-auto",
-        "content": "Button",
-        "icon": "",
-        "iconSize": 16,
-        "iconPos": "order-last",
-        "link": {
-            "type": "url",
-            "href": "/admin/login",
-            "target": "_self"
-        },
-        "prefetchLink": false,
-        "_id": "uH2Wcg",
-        "_type": "Button",
-        "styles_attrs": {
-            "type": "button",
-            "aria-label": "Go to builder"
-        },
-        "_bid": "xEMQzy",
-        "_parent": "WP9IWJ"
-    },
-    {
-        "styles": "#styles:,",
-        "content": "Go to builder",
-        "_id": "o19wNz",
-        "_parent": "uH2Wcg",
-        "_type": "Span",
-        "tag": "span",
-        "_bid": "8blDGi"
-    },
-    {
-        "styles": "#styles:,order-last ml-2 transition-transform group-hover:translate-x-1",
-        "tag": "div",
-        "backgroundImage": "",
-        "_id": "o7OtfV",
-        "_parent": "uH2Wcg",
-        "_type": "Box",
-        "_name": "Box",
-        "_bid": "6iQwtl"
-    },
-    {
-        "styles": "#styles:,",
-        "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-arrow-right\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M5 12h14m-7-7l7 7l-7 7\"/></svg>",
-        "width": "20",
-        "height": "20",
-        "_id": "KGIFEF",
-        "_parent": "o7OtfV",
-        "_type": "Icon",
-        "_bid": "wV5qLM"
-    },
-    {
-        "styles": "#styles:,w-full pt-8 mt-8 border-t border-border/60 flex flex-col items-center gap-3",
-        "tag": "div",
-        "backgroundImage": "",
-        "_id": "iPJLb3",
-        "_parent": "p2pFa_",
-        "_type": "Box",
-        "_name": "Box"
-    },
-    {
-        "styles": "#styles:,rte text-xs font-semibold text-muted-foreground uppercase tracking-widest",
-        "content": "<p style='text-align: center;'>Helpful resources</p>",
-        "_id": "bqP2iz",
-        "_parent": "iPJLb3",
-        "_type": "Paragraph",
-        "_bid": "WwUIwg"
-    },
-    {
-        "styles": "#styles:,inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors hover:underline underline-offset-4",
-        "content": "Link text goes here",
-        "link": {
-            "href": "https://www.chaibuilder.com/docs",
-            "target": "_blank"
-        },
-        "prefetchLink": false,
-        "_id": "hn3ka0",
-        "_parent": "iPJLb3",
-        "_type": "Link",
-        "_bid": "yT_POE"
-    },
-    {
-        "styles": "#styles:, w-[16px] h-[16px] lucide lucide-book-open",
-        "icon": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z'></path><path d='M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z'></path></svg>",
-        "width": "16",
-        "height": "16",
-        "_id": "Dv-q2Z",
-        "_parent": "hn3ka0",
-        "_type": "Icon"
-    },
-    {
-        "styles": "#styles:,text-black",
-        "content": "Documentation",
-        "_id": "sn4J4f",
-        "_parent": "hn3ka0",
-        "_type": "Text"
+    "_bid": "PKG5RN",
+    "_parent": "zhiMRX"
+  },
+  {
+    "styles": "#styles:,",
+    "content": "Transform your creative vision into reality. Build sophisticated digital interfaces with an intuitive workflow designed for modern excellence.",
+    "_id": "sI7F_W",
+    "_parent": "0F3lxY",
+    "_type": "Span",
+    "tag": "span",
+    "_bid": "5l92Hf"
+  },
+  {
+    "styles": "#styles:,",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "9BBSli",
+    "_parent": "zhiMRX",
+    "_type": "Box",
+    "_name": "Box",
+    "styles_attrs": {
+      "data-animation": "slide-up|ease-out|500|400|once"
     }
+  },
+  {
+    "styles": "#styles:,dt#btn dt#btn-primary text-base shadow-lg transition-transform rounded-xl hover:bg-primary/80 cursor-pointer px-6 h-10",
+    "content": "Link text goes here",
+    "link": {
+      "href": "/admin/login"
+    },
+    "prefetchLink": false,
+    "_id": "6UhrNg",
+    "_parent": "9BBSli",
+    "_type": "Link"
+  },
+  {
+    "styles": "#styles:,text-black",
+    "content": "GO TO BUILDER ",
+    "_id": "_jS0gE",
+    "_parent": "6UhrNg",
+    "_type": "Text"
+  },
+  {
+    "styles": "#styles:,",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-arrow-right\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M5 12h14m-7-7l7 7l-7 7\"/></svg>",
+    "width": 16,
+    "height": 16,
+    "_id": "83TTNl",
+    "_parent": "6UhrNg",
+    "_type": "Icon"
+  },
+  {
+    "styles": "#styles:,w-full max-w-5xl mt-8",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "UZxT74",
+    "_parent": "l5FI82",
+    "_type": "Box",
+    "_name": "Box",
+    "styles_attrs": {
+      "data-animation": "fade-in|ease-out|600|500|once"
+    }
+  },
+  {
+    "tag": "h2",
+    "styles": "#styles:,mb-12 text-center text-xs font-semibold uppercase tracking-widest text-muted-foreground",
+    "content": "Helpful Resources",
+    "_id": "PixjCR",
+    "_parent": "UZxT74",
+    "_type": "Heading"
+  },
+  {
+    "styles": "#styles:,grid grid-cols-1 gap-6 md:grid-cols-3",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "Mo40Xe",
+    "_type": "Box",
+    "_name": "Box",
+    "_bid": "iP9UO7",
+    "_parent": "UZxT74"
+  },
+  {
+    "styles": "#styles:,group relative block rounded-xl border bg-card text-card-foreground shadow transition-colors hover:bg-accent/50 p-4",
+    "content": "Link text goes here",
+    "link": {
+      "type": "url",
+      "href": "https://www.chaibuilder.com/docs/media/storage-configuration",
+      "target": "_blank"
+    },
+    "prefetchLink": false,
+    "_id": "qtezIn",
+    "_parent": "Mo40Xe",
+    "_type": "Link",
+    "styles_attrs": {
+      "rel": "noopener noreferrer"
+    },
+    "_bid": "2hdOJx"
+  },
+  {
+    "styles": "#styles:,absolute right-6 top-6 text-muted-foreground transition-transform group-hover:-translate-y-1 group-hover:translate-x-1",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-arrow-up-right\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M7 7h10v10M7 17L17 7\"/></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "CdCzAM",
+    "_parent": "qtezIn",
+    "_type": "Icon"
+  },
+  {
+    "styles": "#styles:,mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "uQAxpQ",
+    "_parent": "qtezIn",
+    "_type": "Box",
+    "_name": "Box",
+    "_bid": "wqYiYg"
+  },
+  {
+    "styles": "#styles:,",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-image\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/></g></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "wSimiY",
+    "_parent": "uQAxpQ",
+    "_type": "Icon",
+    "_bid": "_jUBGp"
+  },
+  {
+    "tag": "h3",
+    "styles": "#styles:,mb-2 font-semibold leading-none tracking-tight",
+    "content": "Handling Assets ",
+    "_id": "Fh9hO5",
+    "_parent": "qtezIn",
+    "_type": "Heading",
+    "_bid": "sI2_zE"
+  },
+  {
+    "styles": "#styles:,rte text-sm text-muted-foreground",
+    "content": "<p>Manage images and media files</p>",
+    "_id": "xVWu3m",
+    "_parent": "qtezIn",
+    "_type": "Paragraph",
+    "_bid": "dQWFLv"
+  },
+  {
+    "styles": "#styles:,group relative block rounded-xl border bg-card text-card-foreground shadow transition-colors hover:bg-accent/50 p-4",
+    "content": "Link text goes here",
+    "link": {
+      "type": "url",
+      "href": "https://www.chaibuilder.com/docs/ai/setup",
+      "target": "_blank"
+    },
+    "prefetchLink": false,
+    "_id": "9FFi6G",
+    "_parent": "Mo40Xe",
+    "_type": "Link",
+    "styles_attrs": {
+      "rel": "noopener noreferrer"
+    },
+    "_bid": "4k_1sP"
+  },
+  {
+    "styles": "#styles:,absolute right-6 top-6 text-muted-foreground transition-transform group-hover:-translate-y-1 group-hover:translate-x-1",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-arrow-up-right\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M7 7h10v10M7 17L17 7\"/></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "xfg9NQ",
+    "_parent": "9FFi6G",
+    "_type": "Icon"
+  },
+  {
+    "styles": "#styles:,mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "-l9x_R",
+    "_parent": "9FFi6G",
+    "_type": "Box",
+    "_name": "Box",
+    "_bid": "sg4HVX"
+  },
+  {
+    "styles": "#styles:,",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-bot\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M12 8V4H8\"/><rect width=\"16\" height=\"12\" x=\"4\" y=\"8\" rx=\"2\"/><path d=\"M2 14h2m16 0h2m-7-1v2m-6-2v2\"/></g></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "68T1eL",
+    "_parent": "-l9x_R",
+    "_type": "Icon",
+    "_bid": "4_3khd"
+  },
+  {
+    "tag": "h3",
+    "styles": "#styles:,mb-2 font-semibold leading-none tracking-tight",
+    "content": "Adding AI ",
+    "_id": "lLn1ii",
+    "_parent": "9FFi6G",
+    "_type": "Heading",
+    "_bid": "pxr0eR"
+  },
+  {
+    "styles": "#styles:,rte text-sm text-muted-foreground",
+    "content": "<p>Integrate AI capabilities easily</p>",
+    "_id": "Ld_D8A",
+    "_parent": "9FFi6G",
+    "_type": "Paragraph",
+    "_bid": "YztphK"
+  },
+  {
+    "styles": "#styles:,group relative block rounded-xl border bg-card text-card-foreground shadow transition-colors hover:bg-accent/50 p-4",
+    "content": "Link text goes here",
+    "link": {
+      "href": "https://www.chaibuilder.com/docs",
+      "target": "_blank"
+    },
+    "prefetchLink": false,
+    "_id": "uI_ECf",
+    "_parent": "Mo40Xe",
+    "_type": "Link",
+    "styles_attrs": {
+      "rel": "noopener noreferrer"
+    },
+    "_bid": "-JdIBN"
+  },
+  {
+    "styles": "#styles:,absolute right-6 top-6 text-muted-foreground transition-transform group-hover:-translate-y-1 group-hover:translate-x-1",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-arrow-up-right\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\" d=\"M7 7h10v10M7 17L17 7\"/></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "GzM5aC",
+    "_parent": "uI_ECf",
+    "_type": "Icon"
+  },
+  {
+    "styles": "#styles:,mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary",
+    "tag": "div",
+    "backgroundImage": "",
+    "_id": "Kbxgw-",
+    "_parent": "uI_ECf",
+    "_type": "Box",
+    "_name": "Box",
+    "_bid": "TPvLCl"
+  },
+  {
+    "styles": "#styles:,",
+    "icon": "<svg xmlns=\"http://www.w3.org/2000/svg\" class=\"lucide lucide-file-text\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><g fill=\"none\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"2\"><path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\"/><path d=\"M14 2v5a1 1 0 0 0 1 1h5M10 9H8m8 4H8m8 4H8\"/></g></svg>",
+    "width": "20",
+    "height": "20",
+    "_id": "8Zt6Ah",
+    "_parent": "Kbxgw-",
+    "_type": "Icon",
+    "_bid": "iuib0K"
+  },
+  {
+    "tag": "h3",
+    "styles": "#styles:,mb-2 font-semibold leading-none tracking-tight",
+    "content": "Full Documentation ",
+    "_id": "YOYUn0",
+    "_parent": "uI_ECf",
+    "_type": "Heading",
+    "_bid": "e1dvE2"
+  },
+  {
+    "styles": "#styles:,rte text-sm text-muted-foreground",
+    "content": "<p>Explore all features and guides</p>",
+    "_id": "kCL0QX",
+    "_parent": "uI_ECf",
+    "_type": "Paragraph",
+    "_bid": "ex_f3a"
+  }
 ] as const;
