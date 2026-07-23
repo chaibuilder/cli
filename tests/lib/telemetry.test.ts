@@ -1,5 +1,19 @@
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTelemetry, errorDetails, redact, stepEvent, telemetryDisabled } from '../../src/lib/telemetry.js'
+import {
+  createTelemetry,
+  errorCode,
+  errorDetails,
+  isCI,
+  redact,
+  resolveDistinctId,
+  stepEvent,
+  telemetryDisabled,
+  trackStep,
+} from '../../src/lib/telemetry.js'
+import { createFakeTelemetry } from '../fakes.js'
 
 type Call = { url: string; body: any }
 
@@ -41,8 +55,10 @@ describe('telemetry', () => {
       properties: { template: 'x' },
     })
     expect(calls[0].body.distinct_id).toBeTruthy()
-    expect(calls[0].body.run_id).toBe(calls[0].body.distinct_id)
+    expect(calls[0].body.run_id).toBeTruthy()
+    expect(calls[0].body.run_id).not.toBe(calls[0].body.distinct_id) // persistent id vs per-run id
     expect(calls[0].body.distinct_id).toBe(calls[1].body.distinct_id) // stable within a run
+    expect(calls[0].body.run_id).toBe(calls[1].body.run_id) // stable within a run
     // OS only — no node version or CPU arch
     expect(calls[0].body).not.toHaveProperty('node')
     expect(calls[0].body).not.toHaveProperty('arch')
@@ -112,5 +128,76 @@ describe('telemetry', () => {
     const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl })
     expect(() => t.capture('cli_started')).not.toThrow()
     await expect(t.flush()).resolves.toBeUndefined()
+  })
+
+  it('uses the provided persistent distinctId with a separate run_id', async () => {
+    const { calls, fetchImpl } = stubFetch()
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl, distinctId: 'persist-123' })
+    t.capture('x')
+    await t.flush()
+    expect(calls[0].body.distinct_id).toBe('persist-123')
+    expect(calls[0].body.run_id).toBeTruthy()
+    expect(calls[0].body.run_id).not.toBe('persist-123')
+  })
+
+  it('adds is_ci to every event’s properties', async () => {
+    const { calls, fetchImpl } = stubFetch()
+    const t = createTelemetry({ cliVersion: '1.0.0', fetchImpl })
+    t.capture('x', { template: 'y' })
+    await t.flush()
+    expect(typeof calls[0].body.properties.is_ci).toBe('boolean')
+    expect(calls[0].body.properties.template).toBe('y')
+  })
+
+  it('isCI reflects known CI env vars', () => {
+    const keys = ['CI', 'CONTINUOUS_INTEGRATION', 'GITHUB_ACTIONS', 'GITLAB_CI', 'CIRCLECI', 'TRAVIS', 'BUILDKITE', 'TF_BUILD', 'JENKINS_URL']
+    const saved = keys.map((k) => [k, process.env[k]] as const)
+    for (const k of keys) delete process.env[k]
+    expect(isCI()).toBe(false)
+    process.env.GITHUB_ACTIONS = 'true'
+    expect(isCI()).toBe(true)
+    for (const [k, v] of saved) {
+      if (v === undefined) delete process.env[k]
+      else process.env[k] = v
+    }
+  })
+
+  it('errorCode maps steps to stable enums', () => {
+    expect(errorCode('db_migration')).toBe('MIGRATION_FAILED')
+    expect(errorCode('template_clone')).toBe('TEMPLATE_DOWNLOAD_FAILED')
+    expect(errorCode('install_deps')).toBe('INSTALL_DEPS_FAILED')
+  })
+
+  it('trackStep records duration_ms on success and code+duration on error', async () => {
+    const t = createFakeTelemetry()
+    await trackStep(t, 'new', 'create_app', async () => 'ok')
+    const ok = t.events.find((e) => e.event === 'new:create_app:finish:success')!
+    expect(typeof ok.properties.duration_ms).toBe('number')
+
+    await expect(
+      trackStep(t, 'create', 'db_migration', async () => {
+        throw new Error('boom')
+      }),
+    ).rejects.toThrow('boom')
+    const err = t.events.find((e) => e.event === 'create:db_migration:finish:error')!
+    expect(err.properties.code).toBe('MIGRATION_FAILED')
+    expect(typeof err.properties.duration_ms).toBe('number')
+  })
+})
+
+describe('resolveDistinctId', () => {
+  it('creates an id once, persists it, and reuses it', () => {
+    const file = join(mkdtempSync(join(tmpdir(), 'chai-id-')), 'id')
+    const first = resolveDistinctId(file)
+    expect(first.length).toBeGreaterThan(8)
+    expect(readFileSync(file, 'utf8').trim()).toBe(first)
+    expect(resolveDistinctId(file)).toBe(first) // reused, not regenerated
+  })
+
+  it('returns an id (best-effort) even when the path is unwritable', () => {
+    const blocker = join(mkdtempSync(join(tmpdir(), 'chai-id-')), 'blocker')
+    writeFileSync(blocker, 'x')
+    // parent of the id file is a regular file → read and mkdir/write both fail
+    expect(resolveDistinctId(join(blocker, 'id'))).toBeTruthy()
   })
 })

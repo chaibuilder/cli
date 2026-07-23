@@ -1,12 +1,14 @@
 import type { Ports } from './adapters.js'
 import type { Step, WizardState } from './context.js'
 import { CliError } from './errors.js'
+import { errorDetails, readCode } from '../lib/telemetry.js'
 import pc from 'picocolors'
 
 export async function runSteps(
   steps: Step[],
   initial: WizardState,
   ports: Ports,
+  opts?: { cmd?: string; startedAt?: number },
 ): Promise<WizardState> {
   let state = { ...initial }
 
@@ -20,13 +22,20 @@ export async function runSteps(
       }
       state = { ...state, ...patch }
     } catch (err: any) {
-      if (ports.prompts.isCancel(err)) {
+      const cancelled = ports.prompts.isCancel(err) || (err instanceof CliError && err.message === 'Cancelled')
+      if (cancelled) {
         await ports.telemetry.flush()
         console.error(pc.red('Cancelled'))
         process.exit(1)
       }
-      // Step-level telemetry (finish/error) is emitted by the tracked() wrappers
-      // in create-app-run before the throw reaches here.
+      // terminal command-outcome event (step-level finish/error already emitted upstream)
+      if (opts?.cmd) {
+        ports.telemetry.capture(`${opts.cmd}:failed`, {
+          ...errorDetails(err),
+          code: readCode(err) ?? `${opts.cmd.toUpperCase()}_FAILED`,
+          ...(opts.startedAt != null ? { duration_ms: Date.now() - opts.startedAt } : {}),
+        })
+      }
       await ports.telemetry.flush()
       console.error(pc.red(err.message || String(err)))
       process.exit(1)

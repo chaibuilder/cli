@@ -3,10 +3,11 @@ import type { Ports } from '../core/adapters.js'
 import { CliError } from '../core/errors.js'
 import { parseEnv, upsertEnv } from '../lib/env-file.js'
 import { listApps, openDb, type AppSummary } from '../lib/app-record.js'
-import { trackStep } from '../lib/telemetry.js'
+import { errorDetails, trackStep } from '../lib/telemetry.js'
 
 
 export async function runSwitchApp(ports: Ports): Promise<void> {
+  const startedAt = Date.now()
   ports.log.intro('Switch ChaiBuilder app')
   try {
     const appDir = ports.fs.cwd()
@@ -57,7 +58,10 @@ export async function runSwitchApp(ports: Ports): Promise<void> {
     })
     if (ports.prompts.isCancel(selected)) return void ports.log.outro('Cancelled')
 
-    if (selected === current) return void ports.log.outro('No change — already the active app.')
+    if (selected === current) {
+      ports.telemetry.capture('switch:done', { duration_ms: Date.now() - startedAt, changed: false })
+      return void ports.log.outro('No change — already the active app.')
+    }
 
     await trackStep(ports.telemetry, 'switch', 'switch_app', async () => {
       const content = await ports.fs.readFile(envPath)
@@ -67,7 +71,11 @@ export async function runSwitchApp(ports: Ports): Promise<void> {
     ports.log.message(pc.bold('Switched'))
     ports.log.note(`Active app: ${pc.cyan(picked?.name ?? String(selected))}`)
     ports.log.note('Restart your dev server to load it.')
+    ports.telemetry.capture('switch:done', { duration_ms: Date.now() - startedAt, changed: true })
     ports.log.outro('Done')
+  } catch (err) {
+    ports.telemetry.capture('switch:failed', { ...errorDetails(err), duration_ms: Date.now() - startedAt })
+    throw err
   } finally {
     await ports.telemetry.flush()
   }

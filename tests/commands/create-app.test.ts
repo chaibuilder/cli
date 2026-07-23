@@ -70,7 +70,14 @@ describe('runCreateApp', () => {
     expect(names).toContain('create:template_clone:start')
     expect(names).toContain('create:install_deps:finish:success')
     expect(names).toContain('create:db_migration:finish:success')
-    expect(names.at(-1)).toBe('create:create_admin_user:finish:success')
+    expect(names).toContain('create:create_admin_user:finish:success')
+    // terminal command-outcome event fires last
+    expect(names.at(-1)).toBe('create:done')
+    const done = ports.telemetry.events.find((e) => e.event === 'create:done')!
+    expect(typeof done.properties.duration_ms).toBe('number')
+    // step finish events carry a duration
+    const migr = ports.telemetry.events.find((e) => e.event === 'create:db_migration:finish:success')!
+    expect(typeof migr.properties.duration_ms).toBe('number')
     // template_clone events carry the template details
     const clone = ports.telemetry.events.find((e) => e.event === 'create:template_clone:start')!
     expect(String(clone.properties.template)).toContain('chaibuilder-starter')
@@ -130,8 +137,15 @@ describe('runCreateApp', () => {
     expect(failed).toBeTruthy()
     expect(failed!.properties.error_type).toBe('CliError')
     expect(typeof failed!.properties.error).toBe('string')
+    expect(failed!.properties.code).toBe('MIGRATION_FAILED')
     // db_migration/start fired before it failed
     expect(ports.telemetry.events.map((e) => e.event)).toContain('create:db_migration:start')
+    // terminal command-outcome event fires on failure too
+    const outcome = ports.telemetry.events.find((e) => e.event === 'create:failed')!
+    expect(outcome).toBeTruthy()
+    expect(outcome.properties.error_type).toBe('CliError')
+    expect(outcome.properties.code).toBe('MIGRATION_FAILED') // propagated from the failed step
+    expect(ports.telemetry.events.map((e) => e.event)).not.toContain('create:done')
     expect(ports.telemetry.flushed).toBeGreaterThan(0)
   })
 
@@ -173,5 +187,8 @@ describe('runCreateApp', () => {
     const names = ports.telemetry.events.map((e) => e.event)
     expect(names).toContain('create:setup:start')
     expect(names.filter((n) => n.startsWith('create:setup:finish'))).toHaveLength(0)
+    // a user cancel is not an outcome — neither done nor failed
+    expect(names).not.toContain('create:done')
+    expect(names).not.toContain('create:failed')
   })
 })

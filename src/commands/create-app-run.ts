@@ -4,12 +4,13 @@ import type { Step, WizardState } from '../core/context.js'
 import { CliError } from '../core/errors.js'
 import { runSteps } from '../core/run-steps.js'
 import { TEMPLATE_SOURCE } from '../constants.js'
-import { errorDetails, stepEvent } from '../lib/telemetry.js'
+import { errorCode, errorDetails, stepEvent, tagCode } from '../lib/telemetry.js'
 import { checkUpdate } from '../steps/check-update.js'
 import { chooseDatabase } from '../steps/choose-database.js'
 import { detectPm } from '../steps/detect-package-manager.js'
 import { downloadTemplate } from '../steps/download-template.js'
 import { finalizeLocalDb } from '../steps/finalize-local-db.js'
+import { initGit } from '../steps/init-git.js'
 import { installDeps } from '../steps/install-deps.js'
 import { outro } from '../steps/outro.js'
 import { promptAppName } from '../steps/prompt-app-name.js'
@@ -29,15 +30,18 @@ function isCancellation(ports: Ports, err: unknown): boolean {
 
 function tracked(step: string, fn: Step, propsFn?: PropsFn): Step {
   return async (ctx, ports) => {
+    const startedAt = Date.now()
     ports.telemetry.capture(stepEvent(CMD, step, 'start'), propsFn?.(ctx))
     try {
       const patch = await fn(ctx, ports)
       if (ports.prompts.isCancel(patch)) return patch
-      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), propsFn?.({ ...ctx, ...patch }))
+      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), { ...propsFn?.({ ...ctx, ...patch }), duration_ms: Date.now() - startedAt })
       return patch
     } catch (err) {
       if (isCancellation(ports, err)) throw err
-      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'error'), { ...propsFn?.(ctx), ...errorDetails(err) })
+      const code = errorCode(step)
+      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'error'), { ...propsFn?.(ctx), ...errorDetails(err), code, duration_ms: Date.now() - startedAt })
+      tagCode(err, code)
       throw err
     }
   }
@@ -45,6 +49,7 @@ function tracked(step: string, fn: Step, propsFn?: PropsFn): Step {
 
 function trackedSequence(step: string, fns: Step[], propsFn?: PropsFn): Step {
   return async (ctx, ports) => {
+    const startedAt = Date.now()
     ports.telemetry.capture(stepEvent(CMD, step, 'start'), propsFn?.(ctx))
     let state = ctx
     try {
@@ -53,11 +58,13 @@ function trackedSequence(step: string, fns: Step[], propsFn?: PropsFn): Step {
         if (ports.prompts.isCancel(patch)) return patch
         state = { ...state, ...patch }
       }
-      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), propsFn?.(state))
+      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'success'), { ...propsFn?.(state), duration_ms: Date.now() - startedAt })
       return state
     } catch (err) {
       if (isCancellation(ports, err)) throw err
-      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'error'), { ...propsFn?.(ctx), ...errorDetails(err) })
+      const code = errorCode(step)
+      ports.telemetry.capture(stepEvent(CMD, step, 'finish', 'error'), { ...propsFn?.(ctx), ...errorDetails(err), code, duration_ms: Date.now() - startedAt })
+      tagCode(err, code)
       throw err
     }
   }
@@ -80,6 +87,7 @@ export const createAppSteps = [
   tracked('db_migration', runMigrations),
   trackedSequence('create_admin_user', [phaseHeader('[2/3] Create admin user'), setupAppAndUser, seedDb]),
   finalizeLocalDb,
+  initGit,
   outro,
 ]
 
@@ -97,7 +105,9 @@ export async function runCreateApp(
     cwd: ports.fs.cwd(),
     ...initial,
   }
-  const final = await runSteps(createAppSteps, state, ports)
+  const startedAt = Date.now()
+  const final = await runSteps(createAppSteps, state, ports, { cmd: CMD, startedAt })
+  ports.telemetry.capture(`${CMD}:done`, { duration_ms: Date.now() - startedAt })
   await ports.telemetry.flush()
   return final
 }
