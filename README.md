@@ -1,22 +1,35 @@
-![ChaiBuilder](https://www.chaibuilder.com/api/media/file/screenshot-2026-07-10-at-1-13--dz7CsX3lD8.png)
+![ChaiBuilder](https://www.chaibuilder.com/api/media/file/lockup-horizontal-light-ZUc9GXsCiv.png)
 
-### Create chaibuilder app
-Scaffold a ChaiBuilder app effortlessly with an interactive CLI.
+# chaibuilder-app
+Scaffold and manage ChaiBuilder apps effortlessly with an interactive CLI.
 
----
 
-### Usage
+## Commands & Usage
 
-You can create a new app without installing the CLI globally by using `npx`:
+### 1. `create`
+Scaffold a new ChaiBuilder application.
 
 ```bash
 npx chaibuilder-app create
 ```
-
-This interactive command will guide you through setting up your project.
+Guides you through project setup, database configuration, and environment setup.
 
 ---
 
-### About the `create` Command
+### 2. `new`
+Create a new app entry in the current ChaiBuilder database and switch active context to it.
 
-With a few prompts about your project name and database needs, it will create a starting point for you.
+```bash
+npx chaibuilder-app new
+```
+
+---
+
+### 3. `switch`
+Switch the active application by updating the `.env` configuration file in your ChaiBuilder project.
+
+```bash
+npx chaibuilder-app switch
+```
+
+
