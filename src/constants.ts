@@ -1,14 +1,18 @@
 export const STARTING_BRANCH = {
-  MAIN: "main",
-  POSTGRES: "postgres",
+  SQLITE: "main",
+  POSTGRES: "main",
 };
-const TEMPLATE_REPO = "chaibuilder/chaibuilder-starter";
+const TEMPLATE_REPO = {
+  SQLITE: "chaibuilder/starter-sqlite",
+  POSTGRES: "chaibuilder/starter-postgres",
+}
 
 /** Resolves the starter template's git branch/source for the chosen database engine. */
 export function getTemplateSource(dbChoice: "sqlite" | "postgres"): string {
-  const branch =
-    dbChoice === "postgres" ? STARTING_BRANCH.POSTGRES : STARTING_BRANCH.MAIN;
-  return `github:${TEMPLATE_REPO}#${branch}`;
+  const templateRepo =
+    dbChoice === "postgres" ? TEMPLATE_REPO.POSTGRES : TEMPLATE_REPO.SQLITE;
+  const branch = dbChoice === "postgres" ? STARTING_BRANCH.POSTGRES : STARTING_BRANCH.SQLITE;
+  return `github:${templateRepo}#${branch}`;
 }
 
 export const DEFAULT_APP_NAME = "my-chai-app";
