@@ -1,4 +1,4 @@
-![ChaiBuilder](https://www.chaibuilder.com/api/media/file/lockup-horizontal-light-ZUc9GXsCiv.png)
+![ChaiBuilder](https://chaibuilder.com/brand/chaibuilder-logo.svg)
 
 # chaibuilder-app
 Scaffold and manage ChaiBuilder apps effortlessly with an interactive CLI.
